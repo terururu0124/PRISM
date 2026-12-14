@@ -18,6 +18,43 @@ window.PRISM = window.PRISM || {};
     typeCache.set(name, t);
     return t;
   };
+  /* ---------- 媒体名の名寄せ ---------- */
+  const canonCache = new Map();
+  P.canonOutlet = (name) => {
+    name = (name || '').trim();
+    if (canonCache.has(name)) return canonCache.get(name);
+    let c = name;
+    for (const [re, to] of P.OUTLET_ALIASES || []) if (re.test(name)) { c = to; break; }
+    canonCache.set(name, c);
+    return c;
+  };
+
+  /* ---------- 見出しの飾りを外す ----------
+     「画像・写真：」「[ITmedia News]」「：時事ドットコム」「（2026年12月13日掲載）」など */
+  const LABEL_PREFIX = /^(?:画像・写真|写真特集|写真|動画|画像)[：:]\s*/;
+  const BRACKET_PREFIX = /^\[[^\]]{1,24}\]\s*/;
+  const DATE_SUFFIX = /\s*[（(]\d{4}年\d{1,2}月\d{1,2}日[^）)]{0,6}[)）]\s*$/;
+  const SOURCE_SUFFIX = /^(.{8,}?)\s*[：:｜|]\s*([^：:｜|]{2,24})$/;
+  const PAREN_TAIL = /\s*[（(]([^（）()]{2,24})[)）]\s*$/;
+  // 戻り値: [見出し, 媒体名]
+  P.cleanItem = (title, source) => {
+    let t = (title || '').trim();
+    let s = P.canonOutlet(source);
+    t = t.replace(BRACKET_PREFIX, '').replace(LABEL_PREFIX, '');
+    const m = t.match(SOURCE_SUFFIX);
+    if (m && P.canonOutlet(m[2].trim()) === s) t = m[1];
+    // ポータル経由の記事は、末尾の（元の媒体名）を発信元にする
+    if (P.outletType(s) === 'portal') {
+      const pm = t.match(PAREN_TAIL);
+      if (pm && P.outletType(pm[1]) !== 'portal' && !/\d/.test(pm[1])) {
+        s = P.canonOutlet(pm[1]);
+        t = t.replace(PAREN_TAIL, '');
+      }
+    }
+    t = t.replace(DATE_SUFFIX, '').replace(/[：:]\s*$/, '').trim();
+    return [t || title, s || source];
+  };
+
   P.typeIndex = {};
   P.typeMap = {};
   P.OUTLET_TYPES.forEach((t, i) => { P.typeIndex[t.id] = i; P.typeMap[t.id] = t; });
@@ -165,6 +202,10 @@ window.PRISM = window.PRISM || {};
         const d = U.stripHtml(r.desc);
         if (d && d !== title && !d.startsWith(title.slice(0, 12))) summary = U.clip(d, 140);
       }
+
+      [title, source] = P.cleanItem(title, source);
+      related = related.map((x) => { const [t2, s2] = P.cleanItem(x.t, x.s); return { t: t2, s: s2, l: x.l }; })
+        .filter((x) => x.s !== source);
 
       let p = parseDate(r.date);
       const approx = isNaN(p);
