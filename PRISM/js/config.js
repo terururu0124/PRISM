@@ -81,23 +81,22 @@ window.PRISM = window.PRISM || {};
     // 科学
     { id: 'gn-sci',   genre: 'science', name: 'Googleニュース 科学', kind: 'gnews', url: gTopic('SCIENCE') },
     { id: 'yt-sci',   genre: 'science', name: 'Yahoo!ニュース 科学トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/science.xml' },
-    { id: 'asahi-sci',genre: 'science', name: '朝日新聞 科学', source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/tech_science.rdf' },
 
     // 地域（地名は設定で変更できます）
     { id: 'gn-q-local', genre: 'local', name: 'Googleニュース 地域', kind: 'gnews', region: true, url: '' },
     { id: 'yt-local',   genre: 'local', name: 'Yahoo!ニュース 地域トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/local.xml' },
   ];
 
-  /* ---------- 媒体の種別（カバレッジ帯の色） ----------
-     並び順＝スペクトルの順番。帯はこの順に並びます */
+  /* ---------- 媒体の種別（LEDの色） ----------
+     並び順＝帯に並ぶ順番。実際の色は css/style.css の --t-○○ で決まります */
   P.OUTLET_TYPES = [
-    { id: 'wire',   name: '通信社',          color: '#E0483E' },
-    { id: 'paper',  name: '新聞',            color: '#F08A24' },
-    { id: 'tv',     name: '放送',            color: '#E3B21F' },
-    { id: 'pro',    name: '専門メディア',    color: '#38A55A' },
-    { id: 'mag',    name: '雑誌・Web',       color: '#2B9ED8' },
-    { id: 'gov',    name: '公的機関',        color: '#5160D6' },
-    { id: 'portal', name: 'ポータル・その他', color: '#9A5BC9' },
+    { id: 'wire',   name: '通信社',          color: 'var(--t-wire)' },
+    { id: 'paper',  name: '新聞',            color: 'var(--t-paper)' },
+    { id: 'tv',     name: '放送',            color: 'var(--t-tv)' },
+    { id: 'pro',    name: '専門メディア',    color: 'var(--t-pro)' },
+    { id: 'mag',    name: '雑誌・Web',       color: 'var(--t-mag)' },
+    { id: 'gov',    name: '公的機関',        color: 'var(--t-gov)' },
+    { id: 'portal', name: 'ポータル・その他', color: 'var(--t-portal)' },
   ];
 
   // 上から順に判定します（最初に当てはまったもの）
@@ -109,6 +108,30 @@ window.PRISM = window.PRISM || {};
     ['paper',  /新聞|新報|日報|タイムス|毎日|読売|朝日|産経|日経|東京新聞|中日|河北|西日本|山陽|神戸|京都|中国新聞|琉球|デーリー|ジャパンタイムズ|Japan Times|The Japan News|nippon\.com/i],
     ['mag',    /文春|新潮|週刊|現代ビジネス|AERA|女性自身|FRIDAY|FLASH|ゲンダイ|東スポ|ポストセブン|Business Journal|BuzzFeed|ハフポスト|HuffPost|弁護士ドットコム|J-CAST|Wedge|東亜日報|中央日報|ハンギョレ|朝鮮日報|Record China|レコードチャイナ|Newsweek|ニューズウィーク|クーリエ|日刊SPA|SPA!|オトナンサー|まいどなニュース|集英社|講談社|小学館|ITmedia ビジネス/i],
     ['portal', /Yahoo|ヤフー|ライブドア|livedoor|gooニュース|Infoseek|エキサイト|Excite|MSN|SmartNews|LINE NEWS|LINEヤフー|dメニュー|au Webポータル|@nifty/i],
+  ];
+
+  /* ---------- 媒体名の名寄せ ----------
+     同じ会社の別名義をひとつにまとめ、「○社」を正しく数えます */
+  P.OUTLET_ALIASES = [
+    [/^時事(ドットコム|通信)/, '時事通信'],
+    [/^(共同通信|47NEWS)/, '共同通信'],
+    [/^(ロイター|Reuters)/i, 'ロイター'],
+    [/^(Bloomberg|ブルームバーグ)/i, 'Bloomberg'],
+    [/^NHK/, 'NHK'],
+    [/^(日テレ|日本テレビ)/, '日本テレビ'],
+    [/^(テレ朝|テレビ朝日)/, 'テレビ朝日'],
+    [/^TBS/, 'TBS'],
+    [/^(FNN|フジテレビ)/, 'フジテレビ'],
+    [/^(テレ東|テレビ東京)/, 'テレビ東京'],
+    [/^朝日新聞/, '朝日新聞'],
+    [/^毎日新聞/, '毎日新聞'],
+    [/^読売新聞/, '読売新聞'],
+    [/^産経(ニュース|新聞)/, '産経新聞'],
+    [/^(日本経済新聞|日経電子版)/, '日本経済新聞'],
+    [/^東京新聞/, '東京新聞'],
+    [/^中日新聞/, '中日新聞'],
+    [/^ITmedia/, 'ITmedia'],
+    [/^Yahoo!?ニュース/, 'Yahoo!ニュース'],
   ];
 
   /* ---------- 除外（ミュート）の初期プリセット ---------- */
@@ -143,7 +166,7 @@ window.PRISM = window.PRISM || {};
 
   /* ---------- 設定の初期値 ---------- */
   P.DEFAULT_SETTINGS = {
-    theme: 'auto',              // auto | light | dark
+    theme: 'dark',              // dark | light | auto
     refreshMin: 15,             // 自動更新の間隔（分）。0でオフ
     showSummary: true,
     region: '岡山',             // 地域ジャンルの検索語
