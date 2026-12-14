@@ -14,19 +14,36 @@ window.PRISM = window.PRISM || {};
   const gSearch = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${GN}`;
   P.gSearch = gSearch;
 
-  /* ---------- ジャンル ---------- */
-  // priority: true のジャンルはサイドバーの上段にまとまります
+  /* ---------- ジャンル ----------
+     priority: true … サイドバー（スマホではジャンルの一覧）の上段にまとまります
+     special: true  … 記事の一覧ではない専用の画面（天気・マーケット）。画面上部のボタンから開きます
+     key … キーボードで切り替えるときのキー */
   P.GENRES = [
     { id: 'all',      name: '総合',        key: '1' },
     { id: 'economy',  name: '経済',        key: '2', priority: true },
-    { id: 'markets',  name: 'マーケット',  key: '3', priority: true, special: true },
-    { id: 'domestic', name: '国内情勢',    key: '4', priority: true },
-    { id: 'world',    name: '国際情勢',    key: '5', priority: true },
-    { id: 'climate',  name: '気候・環境',  key: '6', priority: true },
+    { id: 'domestic', name: '国内情勢',    key: '3', priority: true },
+    { id: 'world',    name: '国際情勢',    key: '4', priority: true },
+    { id: 'climate',  name: '気候・環境',  key: '5', priority: true },
+    { id: 'okayama',  name: '岡山',        key: '6', priority: true },
     { id: 'tech',     name: 'テクノロジー', key: '7' },
     { id: 'science',  name: '科学',        key: '8' },
     { id: 'local',    name: '地域',        key: '9' },
+    { id: 'weather',  name: '天気',        key: 'w', special: true },
+    { id: 'markets',  name: 'マーケット',  key: 'm', special: true },
   ];
+
+  /* ---------- 岡山ジャンルの判定 ----------
+     OKAYAMA_RE … 岡山の話題とみなす地名など（ほかのジャンルの記事もこれで拾います）
+     NEIGHBOR_RE … 岡山・香川を一緒に放送する局などで、岡山以外の話題を外すための地名
+     ADMIN_NOISE_RE … 県・市の新着情報のうち、入札結果などの事務的なお知らせ */
+  P.OKAYAMA_RE = /岡山|倉敷|津山|玉野|笠岡|井原市|総社|高梁|新見市|備前|瀬戸内市|赤磐|真庭|美作|浅口|和気町|早島|里庄|矢掛|鏡野|勝央|奈義|西粟倉|久米南|美咲町|吉備中央|蒜山|(?<!鹿)児島|玉島|牛窓|湯郷|ファジアーノ|トライフープ|美観地区/;
+  P.NEIGHBOR_RE = /香川|高松|丸亀|坂出|善通寺|観音寺|さぬき市|東かがわ|三豊|土庄|小豆島|直島|宇多津|綾川|琴平|多度津|まんのう|琴参|ことでん|JR四国|徳島|愛媛|高知|広島県|福山|尾道|鳥取|米子|兵庫|姫路/;
+  P.ADMIN_NOISE_RE = /入札|落札|賃貸借|修繕|告示|公告|実績報告|行旅死亡人|随意契約|プロポーザル|契約の締結/;
+  // 岡山の話題か（岡山以外の地名だけが出てくる記事は外す）
+  P.isOkayamaNews = (t) => P.OKAYAMA_RE.test(t) || !P.NEIGHBOR_RE.test(t);
+
+  // 天気の画面に並べる「天気・防災」のニュース
+  P.WEATHER_NEWS_RE = /天気|気象|大雨|豪雨|大雪|積雪|降雪|台風|猛暑|酷暑|熱中症|寒波|寒気|冷え込|最低気温|最高気温|真夏日|真冬日|梅雨|雷雨|竜巻|暴風|強風|突風|波浪|高潮|洪水|氾濫|土砂災害|地震|津波|噴火|警報|線状降水帯|避難指示|黄砂|花粉/;
 
   /* ---------- マーケット（相場） ----------
      symbol … Yahoo!ファイナンスの銘柄コード（GitHub上の自動収集で取得）
@@ -119,6 +136,17 @@ window.PRISM = window.PRISM || {};
     { id: 'gn-sci',   genre: 'science', name: 'Googleニュース 科学', kind: 'gnews', url: gTopic('SCIENCE') },
     { id: 'yt-sci',   genre: 'science', name: 'Yahoo!ニュース 科学トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/science.xml' },
 
+    // 岡山（県内の新聞・放送局・県と市の新着情報）
+    // filter: 'okayama' … 岡山・香川を一緒に扱う局などで、岡山以外の地域だけの記事を外します
+    { id: 'yh-sanyo', genre: 'okayama', name: '山陽新聞デジタル', kind: 'paren', source: '山陽新聞', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/sanyo/all.xml' },
+    { id: 'yh-rsk',   genre: 'okayama', name: 'RSK山陽放送', kind: 'paren', source: 'RSK山陽放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/rsk/all.xml' },
+    { id: 'yh-ohk',   genre: 'okayama', name: 'OHK岡山放送', kind: 'paren', source: 'OHK岡山放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/ohk/all.xml' },
+    { id: 'yh-ksb',   genre: 'okayama', name: 'KSB瀬戸内海放送', kind: 'paren', source: 'KSB瀬戸内海放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/ksbv/all.xml' },
+    { id: 'yh-tsc',   genre: 'okayama', name: 'TSCテレビせとうち', kind: 'paren', source: 'TSCテレビせとうち', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/tsc/all.xml' },
+    { id: 'gn-q-okayama', genre: 'okayama', name: 'Googleニュース 岡山', kind: 'gnews', filter: 'okayama', url: gSearch('岡山県 OR 岡山市 OR 倉敷市 OR 津山市 when:2d') },
+    { id: 'pref-okayama', genre: 'okayama', name: '岡山県 新着情報', source: '岡山県', filter: 'admin', url: 'https://www.pref.okayama.lg.jp/rss/10/list1.xml' },
+    { id: 'city-okayama', genre: 'okayama', name: '岡山市 新着情報', source: '岡山市', filter: 'admin', url: 'https://www.city.okayama.jp/rss/rss.xml' },
+
     // 地域（地名は設定で変更できます）
     { id: 'gn-q-local', genre: 'local', name: 'Googleニュース 地域', kind: 'gnews', region: true, url: '' },
     { id: 'yt-local',   genre: 'local', name: 'Yahoo!ニュース 地域トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/local.xml' },
@@ -138,7 +166,7 @@ window.PRISM = window.PRISM || {};
 
   // 上から順に判定します（最初に当てはまったもの）
   P.OUTLET_RULES = [
-    ['gov',    /日本銀行|^日銀|気象庁|環境省|内閣府|首相官邸|財務省|経済産業省|経産省|金融庁|総務省|外務省|防衛省|国土交通省|厚生労働省|文部科学省|農林水産省|消費者庁|デジタル庁|政府広報|宮内庁|警察庁|\.go\.jp|県庁|市役所|都庁/],
+    ['gov',    /日本銀行|^日銀|気象庁|環境省|内閣府|首相官邸|財務省|経済産業省|経産省|金融庁|総務省|外務省|防衛省|国土交通省|厚生労働省|文部科学省|農林水産省|消費者庁|デジタル庁|政府広報|宮内庁|警察庁|\.go\.jp|県庁|市役所|都庁|^岡山県$|^岡山市$/],
     ['wire',   /共同通信|時事通信|時事ドットコム|ロイター|Reuters|Bloomberg|ブルームバーグ|AFP|NNA|聯合ニュース|新華社|47NEWS|AP通信/i],
     ['pro',    /日経ビジネス|日経クロステック|日経xTECH|日経BP|東洋経済|ダイヤモンド|プレジデント|PRESIDENT|Forbes|NewsPicks|エコノミスト|会社四季報|株探|みんかぶ|ザイ|ZUU|Yahoo!ファイナンス|MONEY|マネー|モーニングスター|トレーダーズ|ITmedia|Impress|インプレス|GIGAZINE|ギズモード|Gizmodo|CNET|ZDNET|ASCII|アスキー|Watch$|マイナビ|ナゾロジー|sorae|TechCrunch|WIRED|Engadget|窓の杜|Publickey|日刊工業|日刊自動車|鉄道ジャーナル|電気新聞|環境ビジネス|スマートジャパン|EE Times|MONOist|オートメーション|日経エネルギー|ニュースイッチ|ウェザーニュース|tenki\.jp|ウェザーマップ|ナショナル ジオグラフィック|National Geographic|日経サイエンス|帝国データバンク|東京商工リサーチ/i],
     ['tv',     /NHK|TBS|日テレ|日本テレビ|テレ朝|テレビ朝日|フジテレビ|FNN|ANN|JNN|NNN|テレビ東京|テレ東|MBS|ABC|関西テレビ|カンテレ|読売テレビ|讀賣テレビ|RSK|OHK|KSB|TSC|RCC|テレビ|放送|ラジオ|ABEMA/i],
@@ -169,6 +197,11 @@ window.PRISM = window.PRISM || {};
     [/^中日新聞/, '中日新聞'],
     [/^ITmedia/, 'ITmedia'],
     [/^Yahoo!?ニュース/, 'Yahoo!ニュース'],
+    [/^山陽新聞/, '山陽新聞'],
+    [/^RSK/, 'RSK山陽放送'],
+    [/^OHK/, 'OHK岡山放送'],
+    [/^KSB/, 'KSB瀬戸内海放送'],
+    [/^TSC/, 'TSCテレビせとうち'],
   ];
 
   /* ---------- 除外（ミュート）の初期プリセット ---------- */
@@ -187,18 +220,20 @@ window.PRISM = window.PRISM || {};
     },
   };
 
-  /* ---------- 天気の地点 ---------- */
+  /* ---------- 天気の地点 ----------
+     jma … 気象庁の予報区（府県予報区のコード）。今日・明日の天気と降水確率、週間予報に使います
+     pref … この地点の都道府県名（天気の画面で、地元のニュースを先に並べるため） */
   P.PLACES = [
-    { name: '札幌', lat: 43.0618, lon: 141.3545 },
-    { name: '仙台', lat: 38.2682, lon: 140.8694 },
-    { name: '東京', lat: 35.6895, lon: 139.6917 },
-    { name: '名古屋', lat: 35.1815, lon: 136.9066 },
-    { name: '大阪', lat: 34.6937, lon: 135.5023 },
-    { name: '岡山', lat: 34.6551, lon: 133.9195 },
-    { name: '広島', lat: 34.3853, lon: 132.4553 },
-    { name: '高松', lat: 34.3401, lon: 134.0434 },
-    { name: '福岡', lat: 33.5904, lon: 130.4017 },
-    { name: '那覇', lat: 26.2124, lon: 127.6809 },
+    { name: '札幌',   lat: 43.0618, lon: 141.3545, jma: '016000', pref: '北海道' },
+    { name: '仙台',   lat: 38.2682, lon: 140.8694, jma: '040000', pref: '宮城' },
+    { name: '東京',   lat: 35.6895, lon: 139.6917, jma: '130000', pref: '東京' },
+    { name: '名古屋', lat: 35.1815, lon: 136.9066, jma: '230000', pref: '愛知' },
+    { name: '大阪',   lat: 34.6937, lon: 135.5023, jma: '270000', pref: '大阪' },
+    { name: '岡山',   lat: 34.6551, lon: 133.9195, jma: '330000', pref: '岡山' },
+    { name: '広島',   lat: 34.3853, lon: 132.4553, jma: '340000', pref: '広島' },
+    { name: '高松',   lat: 34.3401, lon: 134.0434, jma: '370000', pref: '香川' },
+    { name: '福岡',   lat: 33.5904, lon: 130.4017, jma: '400000', pref: '福岡' },
+    { name: '那覇',   lat: 26.2124, lon: 127.6809, jma: '471000', pref: '沖縄' },
   ];
 
   /* ---------- 設定の初期値 ---------- */
