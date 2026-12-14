@@ -33,11 +33,11 @@ window.PRISM = window.PRISM || {};
   ];
 
   /* ---------- 岡山ジャンルの判定 ----------
-     OKAYAMA_RE … 岡山の話題とみなす地名など（ほかのジャンルの記事もこれで拾います）
-     NEIGHBOR_RE … 岡山・香川を一緒に放送する局などで、岡山以外の話題を外すための地名
+     OKAYAMA_RE … 岡山の話題とみなす地名など。ほかのジャンルの記事も、見出しにこれがあれば岡山に並べます
+     NEIGHBOR_RE … 岡山以外の地名（山陽新聞の記事のうち、近県だけの話題を外すため）
      ADMIN_NOISE_RE … 県・市の新着情報のうち、入札結果などの事務的なお知らせ */
-  P.OKAYAMA_RE = /岡山|倉敷|津山|玉野|笠岡|井原市|総社|高梁|新見市|備前|瀬戸内市|赤磐|真庭|美作|浅口|和気町|早島|里庄|矢掛|鏡野|勝央|奈義|西粟倉|久米南|美咲町|吉備中央|蒜山|(?<!鹿)児島|玉島|牛窓|湯郷|ファジアーノ|トライフープ|美観地区/;
-  P.NEIGHBOR_RE = /香川|高松|丸亀|坂出|善通寺|観音寺|さぬき市|東かがわ|三豊|土庄|小豆島|直島|宇多津|綾川|琴平|多度津|まんのう|琴参|ことでん|JR四国|徳島|愛媛|高知|広島県|福山|尾道|鳥取|米子|兵庫|姫路/;
+  P.OKAYAMA_RE = /岡山|倉敷|津山|玉野|笠岡|井原市|総社|そうじゃ|高梁|新見市|備前|備中|吉備|瀬戸内市|赤磐|真庭|美作|浅口|和気町|早島|里庄|矢掛|鏡野|勝央|奈義|西粟倉|久米南|美咲町|蒜山|(?<!鹿)児島|玉島|牛窓|湯郷|宇野港|鷲羽山|天満屋|両備|ファジアーノ|トライフープ|シーガルズ|美観地区/;
+  P.NEIGHBOR_RE = /香川|かがわ|讃岐|高松|丸亀|坂出|善通寺|観音寺|さぬき市|東かがわ|三豊|土庄|小豆島|直島|宇多津|綾川|琴平|多度津|まんのう|琴参|ことでん|JR四国|四国|栗林公園|カマタマーレ|ファイブアローズ|徳島|愛媛|高知|広島県|福山|尾道|鳥取|米子|兵庫|姫路/;
   P.ADMIN_NOISE_RE = /入札|落札|賃貸借|修繕|告示|公告|実績報告|行旅死亡人|随意契約|プロポーザル|契約の締結/;
   // 岡山の話題か（岡山以外の地名だけが出てくる記事は外す）
   P.isOkayamaNews = (t) => P.OKAYAMA_RE.test(t) || !P.NEIGHBOR_RE.test(t);
@@ -137,13 +137,14 @@ window.PRISM = window.PRISM || {};
     { id: 'yt-sci',   genre: 'science', name: 'Yahoo!ニュース 科学トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/science.xml' },
 
     // 岡山（県内の新聞・放送局・県と市の新着情報）
-    // filter: 'okayama' … 岡山・香川を一緒に扱う局などで、岡山以外の地域だけの記事を外します
+    // filter: 'okayama-only' … 見出しに岡山の地名がある記事だけを残す（岡山・香川を一緒に扱う放送局、Googleニュース）
+    //         'okayama'      … 近県だけの話題を外す（県内の話題が中心の山陽新聞）
     { id: 'yh-sanyo', genre: 'okayama', name: '山陽新聞デジタル', kind: 'paren', source: '山陽新聞', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/sanyo/all.xml' },
-    { id: 'yh-rsk',   genre: 'okayama', name: 'RSK山陽放送', kind: 'paren', source: 'RSK山陽放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/rsk/all.xml' },
-    { id: 'yh-ohk',   genre: 'okayama', name: 'OHK岡山放送', kind: 'paren', source: 'OHK岡山放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/ohk/all.xml' },
-    { id: 'yh-ksb',   genre: 'okayama', name: 'KSB瀬戸内海放送', kind: 'paren', source: 'KSB瀬戸内海放送', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/ksbv/all.xml' },
-    { id: 'yh-tsc',   genre: 'okayama', name: 'TSCテレビせとうち', kind: 'paren', source: 'TSCテレビせとうち', filter: 'okayama', url: 'https://news.yahoo.co.jp/rss/media/tsc/all.xml' },
-    { id: 'gn-q-okayama', genre: 'okayama', name: 'Googleニュース 岡山', kind: 'gnews', filter: 'okayama', url: gSearch('岡山県 OR 岡山市 OR 倉敷市 OR 津山市 when:2d') },
+    { id: 'yh-rsk',   genre: 'okayama', name: 'RSK山陽放送', kind: 'paren', source: 'RSK山陽放送', filter: 'okayama-only', url: 'https://news.yahoo.co.jp/rss/media/rsk/all.xml' },
+    { id: 'yh-ohk',   genre: 'okayama', name: 'OHK岡山放送', kind: 'paren', source: 'OHK岡山放送', filter: 'okayama-only', url: 'https://news.yahoo.co.jp/rss/media/ohk/all.xml' },
+    { id: 'yh-ksb',   genre: 'okayama', name: 'KSB瀬戸内海放送', kind: 'paren', source: 'KSB瀬戸内海放送', filter: 'okayama-only', url: 'https://news.yahoo.co.jp/rss/media/ksbv/all.xml' },
+    { id: 'yh-tsc',   genre: 'okayama', name: 'TSCテレビせとうち', kind: 'paren', source: 'TSCテレビせとうち', filter: 'okayama-only', url: 'https://news.yahoo.co.jp/rss/media/tsc/all.xml' },
+    { id: 'gn-q-okayama', genre: 'okayama', name: 'Googleニュース 岡山', kind: 'gnews', filter: 'okayama-only', url: gSearch('岡山県 OR 岡山市 OR 倉敷市 OR 津山市 when:2d') },
     { id: 'pref-okayama', genre: 'okayama', name: '岡山県 新着情報', source: '岡山県', filter: 'admin', url: 'https://www.pref.okayama.lg.jp/rss/10/list1.xml' },
     { id: 'city-okayama', genre: 'okayama', name: '岡山市 新着情報', source: '岡山市', filter: 'admin', url: 'https://www.city.okayama.jp/rss/rss.xml' },
 
