@@ -109,6 +109,123 @@ await pool(feeds, CONCURRENCY, async (f) => {
 
 const okCount = Object.values(data.status).filter((s) => s.ok).length;
 
+/* =========================================================
+   マーケット（相場）
+   ・為替・株価指数・商品など … Yahoo!ファイナンスのチャートデータ
+     （直近5日の30分足は毎回、1年の日足と5年の週足は1日1回）
+   ・投資信託 … 投信総合検索ライブラリーの基準価額（6時間に1回）
+   取得に失敗した銘柄は、前回のデータをそのまま使います。
+   ========================================================= */
+const H = 3600e3;
+const prevMarkets = await loadPrevious((process.env.PREV_URL || '').replace(/news\.json$/, 'markets.json'));
+const markets = { version: 1, generatedAt: Date.now(), items: {} };
+
+// 時系列を小さく保存：{ s: 先頭の時刻(秒), d: 差分(分)の配列, c: 値の配列 }
+function packSeries(points, digits) {
+  const f = Math.pow(10, digits + 1);
+  const out = { s: 0, d: [], c: [] };
+  let last = 0;
+  points.forEach(([t, c], i) => {
+    if (i === 0) out.s = t; else out.d.push(Math.round((t - last) / 60));
+    last = t;
+    out.c.push(Math.round(c * f) / f);
+  });
+  return out;
+}
+
+async function yahooChart(symbol, range, interval) {
+  const q = `v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`;
+  let lastError;
+  for (const host of ['query1', 'query2']) {
+    try {
+      const res = await fetch(`https://${host}.finance.yahoo.com/${q}`, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const j = await res.json();
+      const r = j.chart && j.chart.result && j.chart.result[0];
+      if (!r) throw new Error((j.chart && j.chart.error && j.chart.error.description) || 'データなし');
+      const t = r.timestamp || [];
+      const c = (r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
+      const points = [];
+      for (let i = 0; i < t.length; i++) if (c[i] != null && isFinite(c[i])) points.push([t[i], c[i]]);
+      return { meta: r.meta || {}, points };
+    } catch (e) {
+      lastError = e;
+      await sleep(900);
+    }
+  }
+  throw lastError;
+}
+
+async function fundHistory(isin, code) {
+  const url = `https://toushin-lib.fwg.ne.jp/FdsWeb/FDST030000/csv-file-download?isinCd=${isin}&associFundCd=${code}`;
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  let text = new TextDecoder('utf-8').decode(buf);
+  if (!text.includes('基準価額')) text = new TextDecoder('shift_jis').decode(buf);
+  const points = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日,(\d+(?:\.\d+)?)/);
+    if (m) points.push([Date.UTC(+m[1], +m[2] - 1, +m[3]) / 1000 - 9 * 3600, +m[4]]); // 日本時間の0時
+  }
+  if (points.length < 2) throw new Error('基準価額を読み取れませんでした');
+  return points;
+}
+
+for (const m of P.MARKETS) {
+  const prev = prevMarkets && prevMarkets.items && prevMarkets.items[m.id];
+  const item = { at: Object.assign({}, prev && prev.at), q: prev && prev.q, i: prev && prev.i, d: prev && prev.d, w: prev && prev.w };
+  const now = Date.now();
+  try {
+    if (m.isin) {
+      if (!prev || !prev.d || now - (item.at.d || 0) > 6 * H) {
+        const pts = await fundHistory(m.isin, m.code);
+        const yearAgo = pts[pts.length - 1][0] - 370 * 86400;
+        const fiveAgo = pts[pts.length - 1][0] - 5 * 366 * 86400;
+        item.d = packSeries(pts.filter((p) => p[0] >= yearAgo), m.digits);
+        item.w = packSeries(pts.filter((p, idx) => p[0] >= fiveAgo && (idx % 5 === 0 || idx === pts.length - 1)), m.digits);
+        const [t1, p1] = pts[pts.length - 1];
+        item.q = { p: p1, pv: pts[pts.length - 2][1], t: t1 };
+        item.at.d = now;
+      }
+    } else {
+      const intra = await yahooChart(m.symbol, '5d', '30m');
+      item.i = packSeries(intra.points, m.digits);
+      item.at.i = now;
+      await sleep(350);
+      if (!prev || !prev.d || now - (item.at.d || 0) > 20 * H) {
+        const daily = await yahooChart(m.symbol, '1y', '1d');
+        item.d = packSeries(daily.points, m.digits);
+        item.at.d = now;
+        await sleep(350);
+        const weekly = await yahooChart(m.symbol, '5y', '1wk');
+        item.w = packSeries(weekly.points, m.digits);
+        item.at.w = now;
+        await sleep(350);
+      }
+      const meta = intra.meta;
+      const price = isFinite(meta.regularMarketPrice) ? meta.regularMarketPrice : (intra.points.length ? intra.points[intra.points.length - 1][1] : null);
+      let prevClose = isFinite(meta.previousClose) ? meta.previousClose : null;
+      if (prevClose == null && item.d && item.d.c.length >= 2) {
+        // 日足の最後が今日の分なら、その1本前を前日の終値とする
+        const lastDaily = item.d.s + item.d.d.reduce((a, b) => a + b * 60, 0);
+        const n = item.d.c.length;
+        prevClose = Math.abs((meta.regularMarketTime || 0) - lastDaily) < 20 * 3600 ? item.d.c[n - 2] : item.d.c[n - 1];
+      }
+      item.q = { p: price, pv: prevClose, t: meta.regularMarketTime || Math.floor(now / 1000) };
+    }
+    item.ok = true;
+  } catch (e) {
+    item.ok = false;
+    item.err = e.name === 'TimeoutError' ? '時間切れ' : e.message;
+  }
+  markets.items[m.id] = item;
+}
+const marketOk = Object.values(markets.items).filter((x) => x.ok).length;
+
 /* ---------- 書き出し ---------- */
 await rm(OUT, { recursive: true, force: true });
 await mkdir(path.join(OUT, 'data'), { recursive: true });
@@ -116,6 +233,7 @@ for (const f of ['index.html', 'css', 'js']) {
   await cp(path.join(ROOT, f), path.join(OUT, f), { recursive: true });
 }
 await writeFile(path.join(OUT, 'data', 'news.json'), JSON.stringify(data));
+await writeFile(path.join(OUT, 'data', 'markets.json'), JSON.stringify(markets));
 
 /* ---------- 結果の表示（Actions の画面に出ます） ---------- */
 const lines = feeds.map((f) => {
@@ -133,6 +251,17 @@ const summary = [
   `| 配信元 | 結果 |`,
   `|---|---|`,
   ...lines,
+  ``,
+  `### マーケット`,
+  ``,
+  `${P.MARKETS.length}銘柄のうち **${marketOk}銘柄** を更新しました（${Math.round(Buffer.byteLength(JSON.stringify(markets)) / 1024)}KB）。`,
+  ``,
+  `| 銘柄 | 結果 |`,
+  `|---|---|`,
+  ...P.MARKETS.map((m) => {
+    const it = markets.items[m.id];
+    return it.ok ? `| ${m.name} | ${it.q && it.q.p != null ? it.q.p : '-'} |` : `| ${m.name} | 失敗（${it.err}）${it.q ? ' 前回のデータを使用' : ''} |`;
+  }),
 ].join('\n');
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
