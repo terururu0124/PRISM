@@ -1,0 +1,166 @@
+/* =========================================================
+   PRISM 設定ファイル
+   ジャンル・配信元（RSS）・媒体の分類・除外ワードの初期値をまとめています。
+   配信元を追加・削除したいときは、このファイルの FEEDS を編集するか、
+   画面右上の「設定 › 配信元」から追加してください。
+   ========================================================= */
+window.PRISM = window.PRISM || {};
+
+(function (P) {
+  'use strict';
+
+  const GN = 'hl=ja&gl=JP&ceid=JP:ja';
+  const gTopic = (t) => `https://news.google.com/rss/headlines/section/topic/${t}?${GN}`;
+  const gSearch = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${GN}`;
+  P.gSearch = gSearch;
+
+  /* ---------- ジャンル ---------- */
+  // priority: true のジャンルはサイドバーの上段にまとまります
+  P.GENRES = [
+    { id: 'all',      name: '総合',        key: '1' },
+    { id: 'economy',  name: '経済',        key: '2', priority: true },
+    { id: 'domestic', name: '国内情勢',    key: '3', priority: true },
+    { id: 'world',    name: '国際情勢',    key: '4', priority: true },
+    { id: 'climate',  name: '気候・環境',  key: '5', priority: true },
+    { id: 'tech',     name: 'テクノロジー', key: '6' },
+    { id: 'science',  name: '科学',        key: '7' },
+    { id: 'local',    name: '地域',        key: '8' },
+  ];
+
+  /* ---------- 配信元（RSS） ----------
+     kind:   'gnews' … Googleニュース（見出し末尾の媒体名と関連記事を読み取る）
+             'paren' … 見出し末尾の（媒体名）を読み取る（Yahoo!ニュースのカテゴリ）
+             省略     … source に書いた媒体名をそのまま使う
+     genre:  'top' は総合にだけ表示されます
+     region: true のものは「地域ジャンルの地名」設定から検索語を作ります
+     optional: true のものは、取得できなくても画面上部に警告を出しません
+     （NHKの旧RSSは2025年10月のNHK ONE移行後に止まっている可能性があるため） */
+  P.FEEDS = [
+    // 総合（主要ニュース）
+    { id: 'gn-top',   genre: 'top', name: 'Googleニュース トップ',   kind: 'gnews', url: `https://news.google.com/rss?${GN}` },
+    { id: 'yt-top',   genre: 'top', name: 'Yahoo!ニュース 主要',     source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/top-picks.xml' },
+    { id: 'nhk-top',  genre: 'top', name: 'NHKニュース 主要',        source: 'NHK', optional: true, url: 'https://www.nhk.or.jp/rss/news/cat0.xml' },
+    { id: 'asahi-top',genre: 'top', name: '朝日新聞 主要',           source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/newsheadlines.rdf' },
+
+    // 経済
+    { id: 'gn-biz',     genre: 'economy', name: 'Googleニュース ビジネス', kind: 'gnews', url: gTopic('BUSINESS') },
+    { id: 'gn-q-econ',  genre: 'economy', name: 'Googleニュース 金融・市場', kind: 'gnews', url: gSearch('日銀 OR 金利 OR 為替 OR 株価 OR 物価 OR 賃上げ when:1d') },
+    { id: 'yt-biz',     genre: 'economy', name: 'Yahoo!ニュース 経済トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/business.xml' },
+    { id: 'yc-biz',     genre: 'economy', name: 'Yahoo!ニュース 経済', kind: 'paren', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/categories/business.xml' },
+    { id: 'asahi-biz',  genre: 'economy', name: '朝日新聞 経済', source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/business.rdf' },
+    { id: 'toyokeizai', genre: 'economy', name: '東洋経済オンライン', source: '東洋経済オンライン', url: 'https://toyokeizai.net/list/feed/rss' },
+    { id: 'nhk-econ',   genre: 'economy', name: 'NHKニュース 経済', source: 'NHK', optional: true, url: 'https://www.nhk.or.jp/rss/news/cat5.xml' },
+    { id: 'boj',        genre: 'economy', name: '日本銀行 新着情報', source: '日本銀行', url: 'https://www.boj.or.jp/rss/whatsnew.xml' },
+
+    // 国内情勢
+    { id: 'gn-nation',   genre: 'domestic', name: 'Googleニュース 日本', kind: 'gnews', url: gTopic('NATION') },
+    { id: 'gn-q-pol',    genre: 'domestic', name: 'Googleニュース 政治', kind: 'gnews', url: gSearch('国会 OR 首相 OR 内閣 OR 与党 OR 野党 OR 法案 when:1d') },
+    { id: 'yt-dom',      genre: 'domestic', name: 'Yahoo!ニュース 国内トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/domestic.xml' },
+    { id: 'yc-dom',      genre: 'domestic', name: 'Yahoo!ニュース 国内', kind: 'paren', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/categories/domestic.xml' },
+    { id: 'asahi-pol',   genre: 'domestic', name: '朝日新聞 政治', source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/politics.rdf' },
+    { id: 'nhk-pol',     genre: 'domestic', name: 'NHKニュース 政治', source: 'NHK', optional: true, url: 'https://www.nhk.or.jp/rss/news/cat4.xml' },
+
+    // 国際情勢
+    { id: 'gn-world',   genre: 'world', name: 'Googleニュース 世界', kind: 'gnews', url: gTopic('WORLD') },
+    { id: 'gn-q-geo',   genre: 'world', name: 'Googleニュース 外交・安全保障', kind: 'gnews', url: gSearch('外交 OR 安全保障 OR 停戦 OR 制裁 OR 首脳会談 when:1d') },
+    { id: 'yt-world',   genre: 'world', name: 'Yahoo!ニュース 国際トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/world.xml' },
+    { id: 'yc-world',   genre: 'world', name: 'Yahoo!ニュース 国際', kind: 'paren', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/categories/world.xml' },
+    { id: 'asahi-intl', genre: 'world', name: '朝日新聞 国際', source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/international.rdf' },
+    { id: 'nhk-intl',   genre: 'world', name: 'NHKニュース 国際', source: 'NHK', optional: true, url: 'https://www.nhk.or.jp/rss/news/cat6.xml' },
+
+    // 気候・環境
+    { id: 'gn-q-climate', genre: 'climate', name: 'Googleニュース 気候変動', kind: 'gnews', url: gSearch('気候変動 OR 脱炭素 OR 温暖化 OR 温室効果ガス OR COP when:3d') },
+    { id: 'gn-q-weather', genre: 'climate', name: 'Googleニュース 気象・災害', kind: 'gnews', url: gSearch('異常気象 OR 猛暑 OR 豪雨 OR 大雪 OR 台風 OR 気象庁 when:2d') },
+    { id: 'gn-q-energy',  genre: 'climate', name: 'Googleニュース エネルギー', kind: 'gnews', url: gSearch('再生可能エネルギー OR 電力需給 OR 原発 OR GX OR 排出量取引 when:3d') },
+
+    // テクノロジー
+    { id: 'gn-tech', genre: 'tech', name: 'Googleニュース テクノロジー', kind: 'gnews', url: gTopic('TECHNOLOGY') },
+    { id: 'yt-it',   genre: 'tech', name: 'Yahoo!ニュース ITトピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/it.xml' },
+    { id: 'itmedia', genre: 'tech', name: 'ITmedia 総合', source: 'ITmedia', url: 'https://rss.itmedia.co.jp/rss/2.0/itmedia_all.xml' },
+
+    // 科学
+    { id: 'gn-sci',   genre: 'science', name: 'Googleニュース 科学', kind: 'gnews', url: gTopic('SCIENCE') },
+    { id: 'yt-sci',   genre: 'science', name: 'Yahoo!ニュース 科学トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/science.xml' },
+    { id: 'asahi-sci',genre: 'science', name: '朝日新聞 科学', source: '朝日新聞', url: 'http://rss.asahi.com/rss/asahi/tech_science.rdf' },
+
+    // 地域（地名は設定で変更できます）
+    { id: 'gn-q-local', genre: 'local', name: 'Googleニュース 地域', kind: 'gnews', region: true, url: '' },
+    { id: 'yt-local',   genre: 'local', name: 'Yahoo!ニュース 地域トピックス', source: 'Yahoo!ニュース', url: 'https://news.yahoo.co.jp/rss/topics/local.xml' },
+  ];
+
+  /* ---------- 媒体の種別（カバレッジ帯の色） ----------
+     並び順＝スペクトルの順番。帯はこの順に並びます */
+  P.OUTLET_TYPES = [
+    { id: 'wire',   name: '通信社',          color: '#E0483E' },
+    { id: 'paper',  name: '新聞',            color: '#F08A24' },
+    { id: 'tv',     name: '放送',            color: '#E3B21F' },
+    { id: 'pro',    name: '専門メディア',    color: '#38A55A' },
+    { id: 'mag',    name: '雑誌・Web',       color: '#2B9ED8' },
+    { id: 'gov',    name: '公的機関',        color: '#5160D6' },
+    { id: 'portal', name: 'ポータル・その他', color: '#9A5BC9' },
+  ];
+
+  // 上から順に判定します（最初に当てはまったもの）
+  P.OUTLET_RULES = [
+    ['gov',    /日本銀行|^日銀|気象庁|環境省|内閣府|首相官邸|財務省|経済産業省|経産省|金融庁|総務省|外務省|防衛省|国土交通省|厚生労働省|文部科学省|農林水産省|消費者庁|デジタル庁|政府広報|宮内庁|警察庁|\.go\.jp|県庁|市役所|都庁/],
+    ['wire',   /共同通信|時事通信|時事ドットコム|ロイター|Reuters|Bloomberg|ブルームバーグ|AFP|NNA|聯合ニュース|新華社|47NEWS|AP通信/i],
+    ['pro',    /日経ビジネス|日経クロステック|日経xTECH|日経BP|東洋経済|ダイヤモンド|プレジデント|PRESIDENT|Forbes|NewsPicks|エコノミスト|会社四季報|株探|みんかぶ|ザイ|ZUU|Yahoo!ファイナンス|MONEY|マネー|モーニングスター|トレーダーズ|ITmedia|Impress|インプレス|GIGAZINE|ギズモード|Gizmodo|CNET|ZDNET|ASCII|アスキー|Watch$|マイナビ|ナゾロジー|sorae|TechCrunch|WIRED|Engadget|窓の杜|Publickey|日刊工業|日刊自動車|鉄道ジャーナル|電気新聞|環境ビジネス|スマートジャパン|EE Times|MONOist|オートメーション|日経エネルギー|ニュースイッチ|ウェザーニュース|tenki\.jp|ウェザーマップ|ナショナル ジオグラフィック|National Geographic|日経サイエンス|帝国データバンク|東京商工リサーチ/i],
+    ['tv',     /NHK|TBS|日テレ|日本テレビ|テレ朝|テレビ朝日|フジテレビ|FNN|ANN|JNN|NNN|テレビ東京|テレ東|MBS|ABC|関西テレビ|カンテレ|読売テレビ|讀賣テレビ|RSK|OHK|KSB|TSC|RCC|テレビ|放送|ラジオ|ABEMA/i],
+    ['paper',  /新聞|新報|日報|タイムス|毎日|読売|朝日|産経|日経|東京新聞|中日|河北|西日本|山陽|神戸|京都|中国新聞|琉球|デーリー|ジャパンタイムズ|Japan Times|The Japan News|nippon\.com/i],
+    ['mag',    /文春|新潮|週刊|現代ビジネス|AERA|女性自身|FRIDAY|FLASH|ゲンダイ|東スポ|ポストセブン|Business Journal|BuzzFeed|ハフポスト|HuffPost|弁護士ドットコム|J-CAST|Wedge|東亜日報|中央日報|ハンギョレ|朝鮮日報|Record China|レコードチャイナ|Newsweek|ニューズウィーク|クーリエ|日刊SPA|SPA!|オトナンサー|まいどなニュース|集英社|講談社|小学館|ITmedia ビジネス/i],
+    ['portal', /Yahoo|ヤフー|ライブドア|livedoor|gooニュース|Infoseek|エキサイト|Excite|MSN|SmartNews|LINE NEWS|LINEヤフー|dメニュー|au Webポータル|@nifty/i],
+  ];
+
+  /* ---------- 除外（ミュート）の初期プリセット ---------- */
+  P.MUTE_PRESETS = {
+    gossip: {
+      name: '芸能・スキャンダルの話題',
+      words: ['不倫', '熱愛', '交際報道', '交際を発表', '破局', '離婚', '結婚を発表', '電撃婚', '第1子', '第2子', '第一子', '妊娠を発表', '芸能', '俳優', '女優', 'アイドル', 'タレント', 'お笑い', '芸人', '紅白', 'ドラマ', '主演', '共演', '写真集', 'グラビア', 'YouTuber', 'ユーチューバー', 'ゴシップ', '文春砲', 'スキャンダル', '激白', '号泣', '美脚', '私服', 'インスタ', 'SNSで話題', '炎上'],
+    },
+    sports: {
+      name: 'スポーツの話題',
+      words: ['野球', 'プロ野球', '大リーグ', 'MLB', 'サッカー', 'Jリーグ', 'W杯', 'ゴルフ', 'テニス', '相撲', '大相撲', '箱根駅伝', 'ラグビー', 'バスケ', 'Bリーグ', 'フィギュア', '五輪', 'オリンピック', 'パラリンピック', '甲子園', 'ドラフト', '大谷', '日本代表', '監督', '優勝', '決勝', '準決勝', '本塁打', '先発'],
+    },
+    entOutlets: {
+      name: '芸能・スポーツ系の媒体',
+      outlets: /スポニチ|スポーツ報知|日刊スポーツ|サンケイスポーツ|サンスポ|デイリースポーツ|東スポ|東京スポーツ|中日スポーツ|女性自身|女性セブン|週刊女性|FRIDAY|FLASH|オリコン|ORICON|モデルプレス|クランクイン|シネマトゥデイ|映画\.com|ザテレビジョン|TVガイド|ナタリー|エンタメ|ENCOUNT|芸能|Smart FLASH|ABEMA TIMES|スポーツ|Number|ゲキサカ|サッカーキング|フルカウント|ベースボール|THE ANSWER|Full-Count|webスポルティーバ|J SPORTS/i,
+    },
+  };
+
+  /* ---------- 天気の地点 ---------- */
+  P.PLACES = [
+    { name: '札幌', lat: 43.0618, lon: 141.3545 },
+    { name: '仙台', lat: 38.2682, lon: 140.8694 },
+    { name: '東京', lat: 35.6895, lon: 139.6917 },
+    { name: '名古屋', lat: 35.1815, lon: 136.9066 },
+    { name: '大阪', lat: 34.6937, lon: 135.5023 },
+    { name: '岡山', lat: 34.6551, lon: 133.9195 },
+    { name: '広島', lat: 34.3853, lon: 132.4553 },
+    { name: '高松', lat: 34.3401, lon: 134.0434 },
+    { name: '福岡', lat: 33.5904, lon: 130.4017 },
+    { name: '那覇', lat: 26.2124, lon: 127.6809 },
+  ];
+
+  /* ---------- 設定の初期値 ---------- */
+  P.DEFAULT_SETTINGS = {
+    theme: 'auto',              // auto | light | dark
+    refreshMin: 15,             // 自動更新の間隔（分）。0でオフ
+    showSummary: true,
+    region: '岡山',             // 地域ジャンルの検索語
+    place: '岡山',              // 天気の地点
+    mutePresets: { gossip: true, sports: false, entOutlets: true },
+    muteWords: [],
+    watchWords: ['日銀', '利上げ', '円安', '気候変動'],
+    providers: [
+      { id: 'codetabs', on: true },
+      { id: 'allorigins', on: true },
+      { id: 'rss2json', on: true },
+      { id: 'corsproxy', on: true },
+    ],
+    customProxy: '',            // 例: https://example.workers.dev/?url={url}
+    rss2jsonKey: '',
+    disabledFeeds: [],
+    customFeeds: [],
+    keepHours: 72,
+  };
+})(window.PRISM);
