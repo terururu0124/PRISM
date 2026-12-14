@@ -126,9 +126,7 @@ window.PRISM = window.PRISM || {};
 
   function viewClusters(view) {
     view = view || S.view;
-    let list = S.clusters;
-    if (view === 'watch') list = list.filter((c) => c.watch);
-    else if (view !== 'all') list = list.filter((c) => c.genres.has(view));
+    let list = viewClustersRaw(view);
     if (S.q) {
       const q = S.q.toLowerCase();
       list = list.filter((c) => c.members.some((m) => m.t.toLowerCase().includes(q) || m.s.toLowerCase().includes(q)));
@@ -258,6 +256,11 @@ window.PRISM = window.PRISM || {};
   function renderMain() {
     const el = $('#content');
     if (S.view === 'saved') { el.innerHTML = savedHtml(); return; }
+    if (S.view === 'markets') {
+      const news = viewClusters().slice().sort((a, b) => b.score - a.score).slice(0, 12);
+      P.Mk.render(el, news.map(storyHtml).join(''), news.length);
+      return;
+    }
 
     const list = viewClusters();
     const anyData = Object.keys(S.cache).length > 0;
@@ -370,15 +373,16 @@ window.PRISM = window.PRISM || {};
 
     $$('[data-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === S.sort)));
     $('#unread').checked = S.unreadOnly;
-    $('#tools').hidden = S.view === 'saved';
+    $('#tools').hidden = S.view === 'saved' || S.view === 'markets';
   }
 
   function renderNav() {
     const now = Date.now();
     const count = (view) => viewClustersRaw(view).filter((c) => !c.read && now - c.newest < 24 * 3600e3).length;
+    const ledOn = (id, n) => (id === 'markets' ? P.Mk.fresh() : n > 0);
     const item = (id, name, n, key) =>
       `<li><button class="nav-i ${S.view === id ? 'on' : ''}" data-view="${id}" ${S.view === id ? 'aria-current="page"' : ''} ${key ? `title="${name}（${key}キー）"` : ''}>
-        <i class="led ${n ? 'on' : ''}" aria-hidden="true"></i><span class="nav-n">${U.esc(name)}</span>${n ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
+        <i class="led ${ledOn(id, n) ? 'on' : ''}" aria-hidden="true"></i><span class="nav-n">${U.esc(name)}</span>${n && id !== 'markets' ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
     const pri = P.GENRES.filter((g) => g.priority);
     const oth = P.GENRES.filter((g) => !g.priority && g.id !== 'all');
     $('#nav').innerHTML = `
@@ -396,6 +400,10 @@ window.PRISM = window.PRISM || {};
   function viewClustersRaw(view) {
     if (view === 'all') return S.clusters;
     if (view === 'watch') return S.clusters.filter((c) => c.watch);
+    if (view === 'markets') {
+      return S.clusters.filter((c) => (c.genres.has('economy') || c.genres.has('top') || c.genres.has('world')) &&
+        c.members.some((m) => P.MARKET_NEWS_RE.test(m.t)));
+    }
     return S.clusters.filter((c) => c.genres.has(view));
   }
 
@@ -494,7 +502,11 @@ window.PRISM = window.PRISM || {};
 
     // 為替
     html += '<section class="panel"><h2 class="panel-h">為替</h2>';
-    if (S.fx && S.fx.rows) {
+    const live = ['usdjpy', 'eurjpy', 'gbpjpy', 'cnyjpy'].map((id) => P.Mk.quote(id)).filter(Boolean);
+    if (live.length && P.Mk.fresh()) {
+      html += `<table class="fx"><tbody>${live.map((q) => `<tr><th scope="row">${U.esc(q.m.name)}</th><td>${P.Mk.fmt(q.p, q.m.digits)}<small>円</small><div class="fx-chg">${q.html}</div></td></tr>`).join('')}</tbody></table>
+        <p class="panel-note">30分ごとの自動収集（${U.hm(P.Mk.data.generatedAt)}）。<button class="link-btn" data-view="markets">チャートと他の銘柄を見る</button></p>`;
+    } else if (S.fx && S.fx.rows) {
       html += `<table class="fx"><tbody>${S.fx.rows.map((r) => `<tr><th scope="row">${r.pair}<span>${r.code}</span></th><td>${r.v.toFixed(2)}<small>円</small></td></tr>`).join('')}</tbody></table>
         <p class="panel-note">${U.full(S.fx.updated)} 時点の参考レート（1日1回更新）。<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></p>`;
     } else {
@@ -594,7 +606,9 @@ window.PRISM = window.PRISM || {};
     refreshSide(force);
 
     // 1) 公開サイトなら、まず自動収集のデータを読む
-    const data = await loadCollected();
+    const [data] = await Promise.all([loadCollected(), P.Mk.load()]);
+    if (S.view === 'markets' || P.Mk.data) renderRail();
+    if (S.view === 'markets') { renderMain(); renderNav(); }
     if (data) { saveCache(); compute(); renderAll(); }
     const region = (S.settings.region || '').trim();
     const covered = new Set();
@@ -744,7 +758,7 @@ window.PRISM = window.PRISM || {};
         <label class="field"><span class="field-l">天気の地点</span>
           <select name="place">${P.PLACES.map((p) => `<option ${s.place === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label>
         <div class="field"><span class="field-l">キーボード操作</span>
-          <dl class="keys"><dt><kbd>/</kbd></dt><dd>検索</dd><dt><kbd>R</kbd></dt><dd>更新</dd><dt><kbd>1</kbd>〜<kbd>8</kbd></dt><dd>ジャンルを切り替え</dd><dt><kbd>Esc</kbd></dt><dd>設定を閉じる</dd></dl></div>`;
+          <dl class="keys"><dt><kbd>/</kbd></dt><dd>検索</dd><dt><kbd>R</kbd></dt><dd>更新</dd><dt><kbd>1</kbd>〜<kbd>9</kbd></dt><dd>ジャンルを切り替え</dd><dt><kbd>Esc</kbd></dt><dd>設定を閉じる</dd></dl></div>`;
     } else if (S.tab === 'filter') {
       const mp = s.mutePresets;
       body = `
@@ -874,11 +888,13 @@ window.PRISM = window.PRISM || {};
     U.store.set('view', v);
     renderAll();
     window.scrollTo({ top: 0 });
+    if (v === 'markets') P.Mk.load().then((d) => { if (d && S.view === 'markets') { renderMain(); renderRail(); renderNav(); } });
   }
 
   function onClick(e) {
     const a = e.target.closest('a[data-read]');
     if (a) { markRead(a.dataset.read, a); return; }
+    if (S.view === 'markets' && P.Mk.onClick(e, renderMain)) return;
 
     const v = e.target.closest('[data-view]');
     if (v) { setView(v.dataset.view); return; }
@@ -1030,6 +1046,7 @@ window.PRISM = window.PRISM || {};
       if (!S.busy && s.refreshMin > 0 && Date.now() - S.lastRefresh > s.refreshMin * 60e3 && document.visibilityState === 'visible') refresh(false);
       else if (!S.busy) { renderMain(); renderHead(); }
     }, 60e3);
+    window.addEventListener('resize', U.debounce(() => { if (S.view === 'markets') P.Mk.redraw($('#content')); }, 200));
     document.addEventListener('visibilitychange', () => {
       const s = S.settings;
       if (document.visibilityState === 'visible' && !S.busy && s.refreshMin > 0 && Date.now() - S.lastRefresh > s.refreshMin * 60e3) refresh(false);
