@@ -19,13 +19,50 @@ window.PRISM = window.PRISM || {};
   P.GENRES = [
     { id: 'all',      name: '総合',        key: '1' },
     { id: 'economy',  name: '経済',        key: '2', priority: true },
-    { id: 'domestic', name: '国内情勢',    key: '3', priority: true },
-    { id: 'world',    name: '国際情勢',    key: '4', priority: true },
-    { id: 'climate',  name: '気候・環境',  key: '5', priority: true },
-    { id: 'tech',     name: 'テクノロジー', key: '6' },
-    { id: 'science',  name: '科学',        key: '7' },
-    { id: 'local',    name: '地域',        key: '8' },
+    { id: 'markets',  name: 'マーケット',  key: '3', priority: true, special: true },
+    { id: 'domestic', name: '国内情勢',    key: '4', priority: true },
+    { id: 'world',    name: '国際情勢',    key: '5', priority: true },
+    { id: 'climate',  name: '気候・環境',  key: '6', priority: true },
+    { id: 'tech',     name: 'テクノロジー', key: '7' },
+    { id: 'science',  name: '科学',        key: '8' },
+    { id: 'local',    name: '地域',        key: '9' },
   ];
+
+  /* ---------- マーケット（相場） ----------
+     symbol … Yahoo!ファイナンスの銘柄コード（GitHub上の自動収集で取得）
+     isin/code … 投資信託のISINコードと協会コード（投信総合検索ライブラリーの基準価額）
+     cont … 24時間取引の銘柄（「1日」の表示を直近24時間にする）
+     digits … 表示する小数点以下の桁数 */
+  P.MARKET_GROUPS = [
+    { id: 'fx',    name: '為替' },
+    { id: 'index', name: '株価指数' },
+    { id: 'fund',  name: '投資信託' },
+    { id: 'other', name: '商品・暗号資産・金利' },
+  ];
+  P.MARKETS = [
+    { id: 'usdjpy', group: 'fx', name: '米ドル/円', symbol: 'JPY=X', digits: 2, unit: '円', cont: true },
+    { id: 'eurjpy', group: 'fx', name: 'ユーロ/円', symbol: 'EURJPY=X', digits: 2, unit: '円', cont: true },
+    { id: 'gbpjpy', group: 'fx', name: '英ポンド/円', symbol: 'GBPJPY=X', digits: 2, unit: '円', cont: true },
+    { id: 'audjpy', group: 'fx', name: '豪ドル/円', symbol: 'AUDJPY=X', digits: 2, unit: '円', cont: true },
+    { id: 'cnyjpy', group: 'fx', name: '人民元/円', symbol: 'CNYJPY=X', digits: 3, unit: '円', cont: true },
+    { id: 'eurusd', group: 'fx', name: 'ユーロ/ドル', symbol: 'EURUSD=X', digits: 4, unit: 'ドル', cont: true },
+    { id: 'n225',   group: 'index', name: '日経平均', symbol: '^N225', digits: 2, unit: '円' },
+    { id: 'topix',  group: 'index', name: 'TOPIX連動ETF', note: '1306', symbol: '1306.T', digits: 1, unit: '円' },
+    { id: 'dji',    group: 'index', name: 'NYダウ', symbol: '^DJI', digits: 2, unit: 'ドル' },
+    { id: 'spx',    group: 'index', name: 'S&P500', symbol: '^GSPC', digits: 2, unit: '' },
+    { id: 'ixic',   group: 'index', name: 'ナスダック総合', symbol: '^IXIC', digits: 2, unit: '' },
+    { id: 'sox',    group: 'index', name: 'SOX指数', note: '米国の半導体株', symbol: '^SOX', digits: 2, unit: '' },
+    { id: 'acwi',   group: 'index', name: '全世界株ETF', note: 'ACWI', symbol: 'ACWI', digits: 2, unit: 'ドル' },
+    { id: 'orukan', group: 'fund', name: 'オルカン', note: 'eMAXIS Slim 全世界株式', isin: 'JP90C000H1T1', code: '0331418A', digits: 0, unit: '円' },
+    { id: 'slimsp', group: 'fund', name: 'eMAXIS Slim S&P500', note: '米国株式', isin: 'JP90C000GKC6', code: '03311187', digits: 0, unit: '円' },
+    { id: 'gold_f', group: 'fund', name: '純金ファンド', note: '三菱UFJ ファインゴールド', isin: 'JP90C0007G10', code: '03311112', digits: 0, unit: '円' },
+    { id: 'gold',   group: 'other', name: '金', note: '先物・1オンスあたり', symbol: 'GC=F', digits: 1, unit: 'ドル', cont: true },
+    { id: 'wti',    group: 'other', name: 'WTI原油', note: '先物・1バレルあたり', symbol: 'CL=F', digits: 2, unit: 'ドル', cont: true },
+    { id: 'btc',    group: 'other', name: 'ビットコイン', symbol: 'BTC-JPY', digits: 0, unit: '円', cont: true },
+    { id: 'us10y',  group: 'other', name: '米10年国債利回り', symbol: '^TNX', digits: 3, unit: '%' },
+  ];
+  // 相場に関係するニュースを見分ける言葉
+  P.MARKET_NEWS_RE = /株価|株式|日経平均|TOPIX|東証|NYダウ|ダウ平均|ナスダック|S&P|為替|円安|円高|ドル円|円相場|金利|利回り|国債|日銀|FRB|利上げ|利下げ|金価格|金相場|原油|ビットコイン|暗号資産|仮想通貨|投資信託|NISA|オルカン|相場|株高|株安|上場/;
 
   /* ---------- 配信元（RSS） ----------
      kind:   'gnews' … Googleニュース（見出し末尾の媒体名と関連記事を読み取る）
