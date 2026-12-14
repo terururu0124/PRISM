@@ -92,7 +92,10 @@ window.PRISM = window.PRISM || {};
     for (const f of activeFeeds()) {
       const c = S.cache[f.id];
       if (!c) continue;
-      for (const it of c.items) {
+      for (const raw of c.items) {
+        // 古いキャッシュにも、見出しの整形と媒体名の名寄せを当てる
+        const [ct, cs] = P.cleanItem(raw.t, raw.s);
+        const it = ct === raw.t && cs === raw.s ? raw : Object.assign({}, raw, { t: ct, s: cs });
         if (it.p < keep || mute(it.t, it.s)) continue;
         const key = it.s + '|' + P.normTitle(it.t);
         const ex = byKey.get(key);
@@ -104,7 +107,8 @@ window.PRISM = window.PRISM || {};
         }
         byKey.set(key, Object.assign({}, it, {
           g: [f.genre],
-          r: (it.r || []).filter((r) => !mute(r.t, r.s)),
+          r: (it.r || []).map((r) => { const [t2, s2] = P.cleanItem(r.t, r.s); return { t: t2, s: s2, l: r.l }; })
+            .filter((r) => r.s !== it.s && !mute(r.t, r.s)),
         }));
       }
     }
@@ -345,14 +349,14 @@ window.PRISM = window.PRISM || {};
     const ok = feeds.filter((f) => S.fstate[f.id] && S.fstate[f.id].ok).length;
     const failed = feeds.filter((f) => !f.optional && S.fstate[f.id] && !S.fstate[f.id].ok).length;
     const parts = [];
-    parts.push(`<span>${U.full(Date.now()).replace(/ \d+:\d+$/, '')}</span>`);
-    if (S.busy) parts.push(`<span class="busy">取得中 ${S.done} / ${S.total}</span>`);
-    else if (S.lastRefresh) parts.push(`<span>${U.hm(S.lastRefresh)} に更新</span>`);
-    parts.push(`<span>${ok}の配信元</span>`);
+    parts.push(`<span class="chip">${U.full(Date.now()).replace(/ \d+:\d+$/, '')}</span>`);
+    if (S.busy) parts.push(`<span class="chip busy"><i class="led run"></i>取得中 ${S.done} / ${S.total}</span>`);
+    else if (S.lastRefresh) parts.push(`<span class="chip"><i class="led ok"></i>${U.hm(S.lastRefresh)} に更新</span>`);
+    parts.push(`<span class="chip">${ok}の配信元</span>`);
     if (S.collected && onWeb()) {
       const age = Date.now() - S.collected.at;
       parts.push(age < COLLECT_FRESH_MS
-        ? `<span>自動収集 ${U.hm(S.collected.at)}</span>`
+        ? `<span class="chip"><i class="led ok"></i>自動収集 ${U.hm(S.collected.at)}</span>`
         : `<button class="link-btn warn" data-act="settings" data-tab="fetch">自動収集が${Math.floor(age / 3600e3)}時間止まっています</button>`);
     }
     if (failed && !S.busy) parts.push(`<button class="link-btn warn" data-act="settings" data-tab="feeds">${failed}件の配信元に接続できていません</button>`);
@@ -374,7 +378,7 @@ window.PRISM = window.PRISM || {};
     const count = (view) => viewClustersRaw(view).filter((c) => !c.read && now - c.newest < 24 * 3600e3).length;
     const item = (id, name, n, key) =>
       `<li><button class="nav-i ${S.view === id ? 'on' : ''}" data-view="${id}" ${S.view === id ? 'aria-current="page"' : ''} ${key ? `title="${name}（${key}キー）"` : ''}>
-        <span class="nav-n">${U.esc(name)}</span>${n ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
+        <i class="led ${n ? 'on' : ''}" aria-hidden="true"></i><span class="nav-n">${U.esc(name)}</span>${n ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
     const pri = P.GENRES.filter((g) => g.priority);
     const oth = P.GENRES.filter((g) => !g.priority && g.id !== 'all');
     $('#nav').innerHTML = `
@@ -458,7 +462,7 @@ window.PRISM = window.PRISM || {};
 
   /* ---------- 右列 ---------- */
   const WX = {
-    0: '快晴', 1: '晴れ', 2: '晴れ時々曇', 3: '曇り', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '強い霧雨',
+    0: '快晴', 1: '晴れ', 2: '晴時々曇', 3: '曇り', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '強い霧雨',
     56: '着氷霧雨', 57: '着氷霧雨', 61: '小雨', 63: '雨', 65: '強い雨', 66: '着氷性の雨', 67: '着氷性の雨',
     71: '小雪', 73: '雪', 75: '大雪', 77: '霧雪', 80: 'にわか雨', 81: 'にわか雨', 82: '激しい雨',
     85: 'にわか雪', 86: 'にわか雪', 95: '雷雨', 96: '雷雨', 99: '雷雨',
@@ -729,7 +733,7 @@ window.PRISM = window.PRISM || {};
     if (S.tab === 'view') {
       body = `
         <fieldset class="field"><legend>テーマ</legend><div class="seg">
-          ${[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${s.theme === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+          ${[['dark', 'ダーク'], ['light', 'ライト'], ['auto', '端末に合わせる']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${s.theme === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
         </div></fieldset>
         <label class="field"><span class="field-l">自動更新</span>
           <select name="refreshMin">${[[5, '5分ごと'], [10, '10分ごと'], [15, '15分ごと'], [30, '30分ごと'], [60, '1時間ごと'], [0, 'しない']].map(([v, l]) => `<option value="${v}" ${+s.refreshMin === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
