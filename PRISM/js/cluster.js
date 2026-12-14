@@ -31,6 +31,7 @@ window.PRISM = window.PRISM || {};
   };
 
   const SIM_THRESHOLD = 0.25;   // これ以上似ていれば同じ話題
+  const STRONG = 0.45;          // 1本だけでも束に加えてよい強さ
   const MAX_GAP = 48 * 3600e3;  // 48時間以上離れた記事は束ねない
 
   /* items: 表示用記事（重複除去済み）
@@ -96,14 +97,20 @@ window.PRISM = window.PRISM || {};
       for (const [ci] of cand) {
         const c = clusters[ci];
         if (Math.abs(c.newest - d.it.p) > MAX_GAP && Math.abs(c.oldest - d.it.p) > MAX_GAP) continue;
-        let sim = 0;
+        // 記事ごとの似ている度合い（関連記事の見出しも含めて最大値）
+        const sims = [];
         const n = Math.min(c.docs.length, 8);
         for (let k = 0; k < n; k++) {
           const o = c.docs[k];
-          sim = Math.max(sim, cos(d, o));
-          for (const r of o.rv) sim = Math.max(sim, cos(d, r));
-          for (const r of d.rv) sim = Math.max(sim, cos(r, o));
+          let x = cos(d, o);
+          for (const r of o.rv) x = Math.max(x, cos(d, r));
+          for (const r of d.rv) x = Math.max(x, cos(r, o));
+          sims.push(x);
         }
+        sims.sort((a, b) => b - a);
+        let sim = sims[0] || 0;
+        // まとめすぎ対策：3本以上の束に加わるには、強く似ているか、2本以上と似ている必要がある
+        if (c.docs.length >= 3 && sim < STRONG && (sims[1] || 0) < SIM_THRESHOLD * 0.6) sim = 0;
         if (sim > bestSim) { bestSim = sim; best = ci; }
       }
 
