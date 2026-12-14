@@ -1,0 +1,73 @@
+# PRISM：ニュースの自動収集と公開
+# 30分ごとにニュースを集め、GitHub Pages のサイトを更新します。
+name: ニュースを集めて公開
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'   # 毎時7分と37分（UTC基準。混雑時は遅れることがあります）
+  workflow_dispatch:          # Actions タブの「Run workflow」で手動実行
+  push:
+    branches: [main]          # ファイルを更新したときにも実行
+
+permissions:
+  contents: write   # 60日ルール対策の記録用
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: collector/package-lock.json
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: 準備
+        run: npm ci --prefix collector
+
+      - name: ニュースを集める
+        run: node collector/collect.mjs
+        env:
+          PREV_URL: ${{ steps.pages.outputs.base_url }}/data/news.json
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      # 公開リポジトリは60日間動きがないと定期実行が止まるため、
+      # 最後の更新から45日たったら空の記録を1つ残します。
+      - name: 定期実行を止めないための記録
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          days=$(( ( $(date +%s) - last ) / 86400 ))
+          if [ "$days" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "定期実行の維持（自動）"
+            git push
+          else
+            echo "最後の更新から${days}日。記録は不要です。"
+          fi
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
