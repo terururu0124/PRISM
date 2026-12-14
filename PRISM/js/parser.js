@@ -204,6 +204,9 @@ window.PRISM = window.PRISM || {};
       }
 
       [title, source] = P.cleanItem(title, source);
+      // 配信元ごとの絞り込み（岡山以外だけの記事、県・市の事務的なお知らせを外す）
+      if (feed.filter === 'okayama' && P.isOkayamaNews && !P.isOkayamaNews(title)) continue;
+      if (feed.filter === 'admin' && P.ADMIN_NOISE_RE && P.ADMIN_NOISE_RE.test(title)) continue;
       related = related.map((x) => { const [t2, s2] = P.cleanItem(x.t, x.s); return { t: t2, s: s2, l: x.l }; })
         .filter((x) => x.s !== source);
 
