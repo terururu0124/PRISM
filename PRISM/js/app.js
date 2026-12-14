@@ -444,12 +444,12 @@ window.PRISM = window.PRISM || {};
       return S.clusters.filter((c) => (c.genres.has('economy') || c.genres.has('top') || c.genres.has('world')) &&
         c.members.some((m) => P.MARKET_NEWS_RE.test(m.t)));
     }
-    // 岡山：すべて岡山の配信元の記事か、見出しの3割以上に岡山の地名がある話題
+    // 岡山：すべて岡山の配信元の記事か、代表の見出しに岡山の地名があるか、見出しの半数以上に岡山の地名がある話題
     //（全国の話題に岡山の記事が1本だけ混ざった場合は、岡山には並べない）
     if (view === 'okayama') {
       const okFeeds = new Set(allFeeds().filter((f) => f.genre === 'okayama').map((f) => f.id));
-      return S.clusters.filter((c) => c.members.every((m) => okFeeds.has(m.f)) ||
-        c.members.filter((m) => P.OKAYAMA_RE.test(m.t)).length / c.members.length >= 0.3);
+      return S.clusters.filter((c) => c.members.every((m) => okFeeds.has(m.f)) || P.OKAYAMA_RE.test(c.title) ||
+        c.members.filter((m) => P.OKAYAMA_RE.test(m.t)).length / c.members.length >= 0.5);
     }
     if (view === 'weather') return S.clusters.filter((c) => c.members.some((m) => P.WEATHER_NEWS_RE.test(m.t)));
     return S.clusters.filter((c) => c.genres.has(view));
