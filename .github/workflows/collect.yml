@@ -29,22 +29,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: collector/package-lock.json
+          cache-dependency-path: PRISM/collector/package-lock.json
 
       - id: pages
         uses: actions/configure-pages@v6
 
       - name: 準備
-        run: npm ci --prefix collector
+        run: npm ci --prefix PRISM/collector
 
       - name: ニュースを集める
-        run: node collector/collect.mjs
+        run: node PRISM/collector/collect.mjs
         env:
           PREV_URL: ${{ steps.pages.outputs.base_url }}/data/news.json
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: PRISM/_site
 
       # 公開リポジトリは60日間動きがないと定期実行が止まるため、
       # 最後の更新から45日たったら空の記録を1つ残します。
