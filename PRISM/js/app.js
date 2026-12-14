@@ -44,6 +44,7 @@ window.PRISM = window.PRISM || {};
     wx: U.store.get('wx', null),
     collected: U.store.get('collected', null),
     tab: 'view',
+    navOpen: false,
   };
 
   const saveSettings = () => U.store.set('settings', S.settings);
@@ -144,9 +145,13 @@ window.PRISM = window.PRISM || {};
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>',
   };
 
   const genreName = (id) => (P.GENRES.find((g) => g.id === id) || {}).name || '';
+  const isSpecial = (id) => !!(P.GENRES.find((g) => g.id === id) || {}).special;
+  const placeOf = (name) => P.PLACES.find((p) => p.name === name) || P.PLACES[0];
   const typeOf = (id) => P.typeMap[id] || P.typeMap.portal;
 
   // ウォッチワードを強調（エスケープ後に置換）
@@ -261,6 +266,14 @@ window.PRISM = window.PRISM || {};
       P.Mk.render(el, news.map(storyHtml).join(''), news.length);
       return;
     }
+    if (S.view === 'weather') {
+      // 選んだ地点の都道府県の話題を先に
+      const pref = placeOf(S.settings.place).pref;
+      const local = (c) => (c.members.some((m) => m.t.includes(pref)) ? 1 : 0);
+      const news = viewClusters().slice().sort((a, b) => local(b) - local(a) || b.score - a.score).slice(0, 10);
+      P.Wx.render(el, S.settings.place, news.map(storyHtml).join(''), news.length);
+      return;
+    }
 
     const list = viewClusters();
     const anyData = Object.keys(S.cache).length > 0;
@@ -373,27 +386,54 @@ window.PRISM = window.PRISM || {};
 
     $$('[data-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === S.sort)));
     $('#unread').checked = S.unreadOnly;
-    $('#tools').hidden = S.view === 'saved' || S.view === 'markets';
+    $('#tools').hidden = S.view === 'saved' || isSpecial(S.view);
   }
 
   function renderNav() {
     const now = Date.now();
     const count = (view) => viewClustersRaw(view).filter((c) => !c.read && now - c.newest < 24 * 3600e3).length;
-    const ledOn = (id, n) => (id === 'markets' ? P.Mk.fresh() : n > 0);
     const item = (id, name, n, key) =>
       `<li><button class="nav-i ${S.view === id ? 'on' : ''}" data-view="${id}" ${S.view === id ? 'aria-current="page"' : ''} ${key ? `title="${name}（${key}キー）"` : ''}>
-        <i class="led ${ledOn(id, n) ? 'on' : ''}" aria-hidden="true"></i><span class="nav-n">${U.esc(name)}</span>${n && id !== 'markets' ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
-    const pri = P.GENRES.filter((g) => g.priority);
-    const oth = P.GENRES.filter((g) => !g.priority && g.id !== 'all');
+        <i class="led ${n > 0 ? 'on' : ''}" aria-hidden="true"></i><span class="nav-n">${U.esc(name)}</span>${n ? `<span class="nav-c">${n}</span>` : ''}</button></li>`;
+    const pri = P.GENRES.filter((g) => g.priority && !g.special);
+    const oth = P.GENRES.filter((g) => !g.priority && !g.special && g.id !== 'all');
     $('#nav').innerHTML = `
       <ul>${item('all', '総合', count('all'), '1')}</ul>
       <ul class="nav-pri">${pri.map((g) => item(g.id, g.name, count(g.id), g.key)).join('')}</ul>
       <p class="nav-sub">そのほか</p>
       <ul>${oth.map((g) => item(g.id, g.name, count(g.id), g.key)).join('')}</ul>
+      <p class="nav-sub nav-sub-my">保存とウォッチ</p>
       <ul class="nav-my">
         ${item('watch', 'ウォッチ', count('watch'))}
         ${item('saved', 'あとで読む', S.saved.length)}
       </ul>`;
+
+    // 天気とマーケット（専用の画面）
+    const wxNow = S.wx && S.wx.place === S.settings.place && S.wx.data && S.wx.data.current;
+    const usd = P.Mk.quote('usdjpy');
+    const quick = (id, name, on, sub) =>
+      `<button class="quick-b ${S.view === id ? 'on' : ''}" data-view="${id}" ${S.view === id ? 'aria-current="page"' : ''} title="${name}（${(P.GENRES.find((g) => g.id === id) || {}).key.toUpperCase()}キー）">
+        <i class="led ${on ? 'on' : ''}" aria-hidden="true"></i><span class="quick-n">${name}</span>${sub ? `<span class="quick-s">${sub}</span>` : ''}</button>`;
+    $('#quick').innerHTML =
+      quick('weather', '天気', P.Wx.fresh() || (S.wx && now - S.wx.at < 3600e3), wxNow ? `${Math.round(wxNow.temperature_2m)}°` : '') +
+      quick('markets', 'マーケット', P.Mk.fresh(), usd ? `$ ${P.Mk.fmt(usd.p, 2)}` : '');
+
+    // ジャンルの開閉ボタン（スマートフォン）
+    const curName = S.view === 'saved' ? 'あとで読む' : S.view === 'watch' ? 'ウォッチ' : isSpecial(S.view) ? '' : genreName(S.view);
+    const gb = $('#genreBtn');
+    gb.innerHTML = `${ICON.grid}<span class="gb-n">${curName ? U.esc(curName) : 'ジャンル'}</span>${ICON.chev}`;
+    gb.classList.toggle('on', !!curName);
+    gb.setAttribute('aria-expanded', String(S.navOpen));
+    gb.setAttribute('aria-label', `ジャンルを選ぶ（いまは${curName || genreName(S.view)}）`);
+  }
+
+  // スマートフォンのジャンル一覧を開く・閉じる
+  function setNavOpen(open) {
+    S.navOpen = !!open;
+    document.body.classList.toggle('nav-open', S.navOpen);
+    $('#navScrim').hidden = !S.navOpen;
+    $('#genreBtn').setAttribute('aria-expanded', String(S.navOpen));
+    if (S.navOpen) { const f = $('#nav .nav-i.on') || $('#nav .nav-i'); if (f) f.focus({ preventScroll: true }); }
   }
 
   // 検索・未読の絞り込みを無視した件数
@@ -404,6 +444,9 @@ window.PRISM = window.PRISM || {};
       return S.clusters.filter((c) => (c.genres.has('economy') || c.genres.has('top') || c.genres.has('world')) &&
         c.members.some((m) => P.MARKET_NEWS_RE.test(m.t)));
     }
+    // 岡山：岡山の配信元の記事に加え、ほかのジャンルでも見出しに岡山の地名がある記事
+    if (view === 'okayama') return S.clusters.filter((c) => c.genres.has('okayama') || c.members.some((m) => P.OKAYAMA_RE.test(m.t)));
+    if (view === 'weather') return S.clusters.filter((c) => c.members.some((m) => P.WEATHER_NEWS_RE.test(m.t)));
     return S.clusters.filter((c) => c.genres.has(view));
   }
 
@@ -514,9 +557,9 @@ window.PRISM = window.PRISM || {};
     }
     html += '</section>';
 
-    // 天気
-    html += `<section class="panel"><h2 class="panel-h">天気<span class="panel-sub">${U.esc(S.settings.place)}</span></h2>`;
-    if (S.wx && S.wx.data && S.wx.data.current && S.wx.place === S.settings.place) {
+    // 天気（天気の画面では本文と重なるので出さない）
+    if (S.view !== 'weather') html += `<section class="panel"><h2 class="panel-h">天気<span class="panel-sub">${U.esc(S.settings.place)}</span></h2>`;
+    if (S.view === 'weather') { /* 省略 */ } else if (S.wx && S.wx.data && S.wx.data.current && S.wx.place === S.settings.place) {
       const d = S.wx.data;
       const cur = d.current;
       const days = (d.daily.time || []).slice(0, 3).map((t, i) => {
@@ -528,11 +571,11 @@ window.PRISM = window.PRISM || {};
       }).join('');
       html += `<div class="wx-now"><b>${Math.round(cur.temperature_2m)}°</b><span>${WX[cur.weather_code] || ''}<br><small>湿度${cur.relative_humidity_2m}%　風${Math.round(cur.wind_speed_10m)}km/h</small></span></div>
         <ul class="wx-days">${days}</ul>
-        <p class="panel-note">右端の％は降水確率。天気データ：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p>`;
+        <p class="panel-note">右端の％は降水確率。天気データ：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。<button class="link-btn" data-view="weather">24時間と週間の予報を見る</button></p>`;
     } else {
       html += '<p class="panel-note">天気を取得できていません。次の更新で再試行します。</p>';
     }
-    html += '</section>';
+    if (S.view !== 'weather') html += '</section>';
 
     html += `<p class="rail-note">見出しと要約は各配信元のRSSから表示しています。記事の本文は、見出しを押して各サイトでお読みください。</p>`;
     el.innerHTML = html;
@@ -682,7 +725,10 @@ window.PRISM = window.PRISM || {};
     if (force || !S.wx || S.wx.place !== place.name || now - S.wx.at > 30 * 60e3) {
       jobs.push(P.fetchWeather(place).then((wx) => { S.wx = wx; U.store.set('wx', wx); }).catch(() => {}));
     }
-    if (jobs.length) { await Promise.all(jobs); renderRail(); }
+    if (S.view === 'weather') {
+      jobs.push(P.Wx.load(place.name, force).then(() => { if (S.view === 'weather') renderMain(); }));
+    }
+    if (jobs.length) { await Promise.all(jobs); renderRail(); renderNav(); }
   }
 
   /* =========================================================
@@ -758,7 +804,7 @@ window.PRISM = window.PRISM || {};
         <label class="field"><span class="field-l">天気の地点</span>
           <select name="place">${P.PLACES.map((p) => `<option ${s.place === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label>
         <div class="field"><span class="field-l">キーボード操作</span>
-          <dl class="keys"><dt><kbd>/</kbd></dt><dd>検索</dd><dt><kbd>R</kbd></dt><dd>更新</dd><dt><kbd>1</kbd>〜<kbd>9</kbd></dt><dd>ジャンルを切り替え</dd><dt><kbd>Esc</kbd></dt><dd>設定を閉じる</dd></dl></div>`;
+          <dl class="keys"><dt><kbd>/</kbd></dt><dd>検索</dd><dt><kbd>R</kbd></dt><dd>更新</dd><dt><kbd>1</kbd>〜<kbd>9</kbd></dt><dd>ジャンルを切り替え</dd><dt><kbd>W</kbd></dt><dd>天気</dd><dt><kbd>M</kbd></dt><dd>マーケット</dd><dt><kbd>Esc</kbd></dt><dd>設定を閉じる</dd></dl></div>`;
     } else if (S.tab === 'filter') {
       const mp = s.mutePresets;
       body = `
@@ -776,7 +822,7 @@ window.PRISM = window.PRISM || {};
       const feeds = allFeeds();
       const okN = feeds.filter((f) => !off.has(f.id) && S.fstate[f.id] && S.fstate[f.id].ok).length;
       const onN = feeds.filter((f) => !off.has(f.id)).length;
-      const groups = [['top', '総合']].concat(P.GENRES.filter((g) => g.id !== 'all').map((g) => [g.id, g.name]));
+      const groups = [['top', '総合']].concat(P.GENRES.filter((g) => g.id !== 'all' && !g.special).map((g) => [g.id, g.name]));
       body = `<p class="field-n lead-n">${onN}件の配信元のうち、${okN}件から取得できています。失敗した配信元は時間をおいて自動で再試行します。</p>` +
         groups.map(([gid, gname]) => {
           const fs = feeds.filter((f) => f.genre === gid);
@@ -882,6 +928,7 @@ window.PRISM = window.PRISM || {};
      操作
      ========================================================= */
   function setView(v) {
+    if (S.navOpen) setNavOpen(false);
     S.view = v;
     S.moreMulti = 12;
     S.moreSingle = 40;
@@ -889,6 +936,7 @@ window.PRISM = window.PRISM || {};
     renderAll();
     window.scrollTo({ top: 0 });
     if (v === 'markets') P.Mk.load().then((d) => { if (d && S.view === 'markets') { renderMain(); renderRail(); renderNav(); } });
+    if (v === 'weather') P.Wx.load(S.settings.place).then(() => { if (S.view === 'weather') { renderMain(); renderNav(); } });
   }
 
   function onClick(e) {
@@ -937,6 +985,8 @@ window.PRISM = window.PRISM || {};
       case 'more-multi': S.moreMulti += 20; renderMain(); break;
       case 'more-single': S.moreSingle += 60; renderMain(); break;
       case 'refresh': refresh(true); break;
+      case 'genre-toggle': setNavOpen(!S.navOpen); break;
+      case 'wx-retry': P.Wx.load(S.settings.place, true).then(() => { if (S.view === 'weather') { renderMain(); renderNav(); } }); break;
       case 'settings': openSettings(btn.dataset.tab); break;
       case 'close-settings': closeSettings(); break;
       case 'clear-q': S.q = ''; $('#q').value = ''; renderAll(); break;
@@ -1001,6 +1051,7 @@ window.PRISM = window.PRISM || {};
     const tag = (e.target.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
     if (e.key === 'Escape') {
+      if (S.navOpen) { setNavOpen(false); $('#genreBtn').focus(); return; }
       if ($('#drawer').classList.contains('open')) { closeSettings(); return; }
       if (typing && e.target.id === 'q') { e.target.blur(); }
       return;
@@ -1008,7 +1059,7 @@ window.PRISM = window.PRISM || {};
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '/') { e.preventDefault(); $('#q').focus(); return; }
     if (e.key === 'r' || e.key === 'R') { refresh(true); return; }
-    const g = P.GENRES.find((x) => x.key === e.key);
+    const g = P.GENRES.find((x) => x.key === e.key.toLowerCase());
     if (g) setView(g.id);
   }
 
@@ -1032,6 +1083,15 @@ window.PRISM = window.PRISM || {};
     $('#drawer').addEventListener('change', onSettingChange);
     $('#drawer').addEventListener('submit', onAddFeed);
     $('#backdrop').addEventListener('click', closeSettings);
+    $('#navScrim').addEventListener('click', () => setNavOpen(false));
+    // 天気の画面の地点（設定の「天気の地点」と同じ）
+    document.addEventListener('change', (e) => {
+      if (!e.target.matches || !e.target.matches('[data-wx-place]')) return;
+      S.settings.place = e.target.value;
+      saveSettings();
+      renderMain();
+      refreshSide(false);
+    });
     $('#q').addEventListener('input', U.debounce((e) => { S.q = e.target.value.trim(); S.moreMulti = 12; S.moreSingle = 40; renderMain(); renderRail(); renderHead(); }, 220));
     $('#unread').addEventListener('change', (e) => { S.unreadOnly = e.target.checked; renderAll(); });
     $$('[data-sort]').forEach((b) => b.addEventListener('click', () => { S.sort = b.dataset.sort; renderAll(); }));
@@ -1046,7 +1106,11 @@ window.PRISM = window.PRISM || {};
       if (!S.busy && s.refreshMin > 0 && Date.now() - S.lastRefresh > s.refreshMin * 60e3 && document.visibilityState === 'visible') refresh(false);
       else if (!S.busy) { renderMain(); renderHead(); }
     }, 60e3);
-    window.addEventListener('resize', U.debounce(() => { if (S.view === 'markets') P.Mk.redraw($('#content')); }, 200));
+    window.addEventListener('resize', U.debounce(() => {
+      if (S.view === 'markets') P.Mk.redraw($('#content'));
+      if (S.view === 'weather') P.Wx.redraw($('#content'));
+      if (S.navOpen && window.innerWidth > 820) setNavOpen(false);
+    }, 200));
     document.addEventListener('visibilitychange', () => {
       const s = S.settings;
       if (document.visibilityState === 'visible' && !S.busy && s.refreshMin > 0 && Date.now() - S.lastRefresh > s.refreshMin * 60e3) refresh(false);
