@@ -229,8 +229,13 @@ const marketOk = Object.values(markets.items).filter((x) => x.ok).length;
 /* ---------- 書き出し ---------- */
 await rm(OUT, { recursive: true, force: true });
 await mkdir(path.join(OUT, 'data'), { recursive: true });
-for (const f of ['index.html', 'css', 'js']) {
-  await cp(path.join(ROOT, f), path.join(OUT, f), { recursive: true });
+// サイトのファイル（アイコンとマニフェストは、あるときだけ）
+for (const f of ['index.html', 'css', 'js', 'icons', 'manifest.webmanifest']) {
+  try {
+    await cp(path.join(ROOT, f), path.join(OUT, f), { recursive: true });
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
 }
 await writeFile(path.join(OUT, 'data', 'news.json'), JSON.stringify(data));
 await writeFile(path.join(OUT, 'data', 'markets.json'), JSON.stringify(markets));
