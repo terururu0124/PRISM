@@ -4,7 +4,7 @@ name: ニュースを集めて公開
 
 on:
   schedule:
-    - cron: '7,37 * * * *'   # 毎時7分と37分（UTC基準。混雑時は遅れることがあります）
+    - cron: '13,43 * * * *'  # 毎時13分と43分（毎時0分・30分の混雑を避ける。遅れることがあります）
   workflow_dispatch:          # Actions タブの「Run workflow」で手動実行
   push:
     branches: [main]          # ファイルを更新したときにも実行
