@@ -1080,3 +1080,6 @@ svg { display: block; }
 :root[data-design="paper"] .lead-title { font-weight: 700; }
 :root[data-design="paper"] .story-title { font-size: 18.5px; }
 :root[data-design="paper"] .block-h { color: var(--ink); }
+
+/* 更新ボタンの文字は折り返さない（幅の広いフォントでも1行に） */
+#refreshBtn { flex-shrink: 0; white-space: nowrap; }
