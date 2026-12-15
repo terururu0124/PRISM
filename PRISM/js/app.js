@@ -797,9 +797,30 @@ window.PRISM = window.PRISM || {};
     let body = '';
     if (S.tab === 'view') {
       body = `
-        <fieldset class="field"><legend>テーマ</legend><div class="seg">
+        <fieldset class="field"><legend>デザイン</legend>
+          <div class="designs">${P.DESIGNS.map((d) => {
+            const v = d.pv;
+            const on = P.Theme.design(s).id === d.id;
+            return `<label class="dz"><input type="radio" name="design" value="${d.id}" ${on ? 'checked' : ''}>
+              <span class="dz-card">
+                <span class="dz-prev" aria-hidden="true" style="background:${v.bg}">
+                  <span class="dz-panel" style="background:${v.panel};border-color:${v.line};border-radius:${v.r}">
+                    <span class="dz-bars">${v.a.map((c) => `<i style="background:${c};border-radius:${v.r === '0' ? '0' : '9px'}"></i>`).join('')}</span>
+                    <span class="dz-lines"><i style="background:${v.ink}"></i><i style="background:${v.ink}"></i></span>
+                  </span>
+                </span>
+                <span class="dz-name">${d.name}</span>
+                <span class="dz-desc">${d.desc}</span>
+              </span></label>`;
+          }).join('')}</div>
+        </fieldset>
+        ${P.Theme.design(s).mode === 'theme' ? `<fieldset class="field"><legend>明るさ</legend><div class="seg">
           ${[['dark', 'ダーク'], ['light', 'ライト'], ['auto', '端末に合わせる']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${s.theme === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
-        </div></fieldset>
+        </div></fieldset>` : ''}
+        <label class="field"><span class="field-l">フォント</span>
+          <select name="font">${P.FONTS.map((f) => `<option value="${f.id}" ${(s.font || 'auto') === f.id ? 'selected' : ''}>${f.name}</option>`).join('')}</select>
+          <span class="font-sample">ひとつの出来事を、いくつもの見出しで。<span class="font-sample-n">12:30　¥161.95　+2.4%</span></span>
+          <span class="field-n">本文の文字が変わります。数字の文字はデザインに合わせたものです。</span></label>
         <label class="field"><span class="field-l">自動更新</span>
           <select name="refreshMin">${[[5, '5分ごと'], [10, '10分ごと'], [15, '15分ごと'], [30, '30分ごと'], [60, '1時間ごと'], [0, 'しない']].map(([v, l]) => `<option value="${v}" ${+s.refreshMin === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <span class="field-n">ページを開いている間だけ動きます。変換サービスの回数制限があるため、15分以上がおすすめです。</span></label>
@@ -891,9 +912,7 @@ window.PRISM = window.PRISM || {};
   }
 
   function applyTheme() {
-    const t = S.settings.theme;
-    if (t === 'auto') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', t);
+    P.Theme.apply(S.settings);
   }
 
   function onSettingChange(e) {
@@ -901,6 +920,15 @@ window.PRISM = window.PRISM || {};
     const s = S.settings;
     let recompute = false, refetch = false;
     if (t.name === 'theme') { s.theme = t.value; applyTheme(); }
+    else if (t.name === 'design') {
+      s.design = t.value;
+      applyTheme();
+      renderSettings();
+      const r = $('#drawerBody input[name="design"]:checked'); if (r) r.focus();
+      if (S.view === 'markets') P.Mk.redraw($('#content'));
+      if (S.view === 'weather') P.Wx.redraw($('#content'));
+    }
+    else if (t.name === 'font') { s.font = t.value; applyTheme(); }
     else if (t.name === 'refreshMin') s.refreshMin = +t.value;
     else if (t.name === 'showSummary') { s.showSummary = t.checked; }
     else if (t.name === 'region') {
