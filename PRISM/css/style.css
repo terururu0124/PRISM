@@ -820,3 +820,263 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* =========================================================
+   設定：デザインとフォントの選択
+   ========================================================= */
+.designs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dz { cursor: pointer; }
+.dz input { position: absolute; opacity: 0; pointer-events: none; }
+.dz-card { display: grid; align-content: start; gap: 3px; height: 100%; padding: 8px 8px 10px; border: 1px solid var(--rail); border-radius: 8px; background: var(--panel); }
+.dz:hover .dz-card { border-color: color-mix(in srgb, var(--cold) 50%, var(--rail)); }
+.dz input:checked + .dz-card { border-color: var(--cold); box-shadow: inset 0 0 0 1px var(--cold); }
+.dz input:focus-visible + .dz-card { outline: 2px solid var(--cold); outline-offset: 2px; }
+.dz-prev { display: block; height: 64px; padding: 9px; border-radius: 5px; overflow: hidden; }
+.dz-panel { display: grid; align-content: start; gap: 8px; height: 100%; padding: 8px 9px; border: 1.5px solid; }
+.dz-bars { display: flex; gap: 3px; }
+.dz-bars i { flex: 1; height: 6px; }
+.dz-lines { display: grid; gap: 5px; }
+.dz-lines i { display: block; height: 4px; border-radius: 2px; opacity: .85; }
+.dz-lines i + i { width: 62%; opacity: .45; }
+.dz-name { margin-top: 6px; font-size: 13.5px; font-weight: 700; }
+.dz-name::after { content: "✓"; margin-left: 6px; color: var(--cold); opacity: 0; }
+.dz input:checked + .dz-card .dz-name::after { opacity: 1; }
+.dz-desc { font-size: 11.5px; line-height: 1.55; color: var(--ink-3); }
+.font-sample { display: block; margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--rail); border-radius: 6px; font-size: 15px; line-height: 1.6; }
+.font-sample-n { display: block; margin-top: 2px; font-family: var(--tech); font-size: 13px; color: var(--ink-2); }
+
+/* =========================================================
+   デザインのプリセット
+   色は変数で、形と飾りはそれぞれの部品ごとに上書きします。
+   サーバールーム以外では、ラックのレールと耳（ネジ）は出しません。
+   ========================================================= */
+:root:not([data-design="server"]) .content::before,
+:root:not([data-design="server"]) .lead::before, :root:not([data-design="server"]) .lead::after,
+:root:not([data-design="server"]) .mk-detail::before, :root:not([data-design="server"]) .mk-detail::after,
+:root:not([data-design="server"]) .wx-detail::before, :root:not([data-design="server"]) .wx-detail::after { display: none; }
+:root:not([data-design="server"]) .lead,
+:root:not([data-design="server"]) .mk-detail,
+:root:not([data-design="server"]) .wx-detail { overflow: hidden; }
+
+/* ---------- ファンシー：パステルの水玉と、まるい形 ---------- */
+:root[data-design="fancy"] {
+  --hall: #F6ECF6; --rack: #FFF6FA; --panel: #FFFFFF; --panel-2: #FFF0F6; --rail: #F0D3E3; --line: #F7E6EF;
+  --ink: #3E2C4F; --ink-2: #6C5782; --ink-3: #8A76A0;
+  --cold: #E2508D; --cold-ink: #FFFFFF;
+  --ok: #22A97C; --warn: #E8962A; --fault: #DE4468; --mark: rgba(255, 196, 92, .5);
+  --up: #1E9E74; --down: #D73E66; --temp: #E0773A; --rain: #5487E3; --sun: #F2B233;
+  --t-wire: #EE5C78; --t-paper: #F39446; --t-tv: #E2BB2E; --t-pro: #3FBF8A; --t-mag: #3CB6D3; --t-gov: #7487EE; --t-portal: #B484E6;
+  --glow: 0; --shadow: 0 24px 60px rgba(150, 80, 130, .22);
+  color-scheme: light;
+}
+:root[data-design="fancy"] .app {
+  background:
+    radial-gradient(circle, rgba(226, 80, 141, .11) 1.8px, transparent 2.4px) 0 0 / 22px 22px,
+    radial-gradient(circle, rgba(116, 135, 238, .10) 1.8px, transparent 2.4px) 11px 11px / 22px 22px,
+    linear-gradient(160deg, #FFF2F8, #F4EEFF 55%, #EAF6FF);
+}
+:root[data-design="fancy"] .sheet { background: color-mix(in srgb, #FFFFFF 90%, transparent); border-left: 0; }
+:root[data-design="fancy"] .bar { background: color-mix(in srgb, #FFFFFF 86%, transparent); border-bottom: 2px dotted var(--rail); }
+:root[data-design="fancy"] .rail { background: transparent; border-left: 2px dotted var(--rail); }
+:root[data-design="fancy"] .lead,
+:root[data-design="fancy"] .mk-detail,
+:root[data-design="fancy"] .wx-detail {
+  border: 2px solid var(--rail); border-radius: 26px;
+  background: linear-gradient(165deg, #FFFFFF 40%, #FFF2F8);
+  box-shadow: 0 14px 34px rgba(226, 80, 141, .12);
+}
+:root[data-design="fancy"] .panel, :root[data-design="fancy"] .wx-day, :root[data-design="fancy"] .mk-tile,
+:root[data-design="fancy"] .collect, :root[data-design="fancy"] .dz-card { border: 2px solid var(--rail); border-radius: 20px; }
+:root[data-design="fancy"] .story:hover { border-radius: 18px; box-shadow: none; }
+:root[data-design="fancy"] .btn, :root[data-design="fancy"] .chip, :root[data-design="fancy"] .search,
+:root[data-design="fancy"] .seg, :root[data-design="fancy"] .seg-s, :root[data-design="fancy"] .seg span,
+:root[data-design="fancy"] .seg-s button, :root[data-design="fancy"] .term, :root[data-design="fancy"] .quick-b,
+:root[data-design="fancy"] .genre-btn, :root[data-design="fancy"] .mk-tabs, :root[data-design="fancy"] .mk-tab,
+:root[data-design="fancy"] .gtags span, :root[data-design="fancy"] .block-h .num, :root[data-design="fancy"] .icon-btn,
+:root[data-design="fancy"] .field input[type="text"], :root[data-design="fancy"] .field input[type="url"],
+:root[data-design="fancy"] .field select { border-radius: 999px; }
+:root[data-design="fancy"] .field textarea, :root[data-design="fancy"] .font-sample { border-radius: 16px; }
+:root[data-design="fancy"] .btn.primary { box-shadow: 0 4px 0 #B8386E; }
+:root[data-design="fancy"] .quick-b.on, :root[data-design="fancy"] .mk-tile.on { box-shadow: inset 0 0 0 1px var(--cold), 0 6px 16px rgba(226, 80, 141, .18); }
+:root[data-design="fancy"] .nav-i.on { color: var(--cold); background: color-mix(in srgb, var(--cold) 10%, #FFFFFF); }
+:root[data-design="fancy"] .nav-i.on::before { display: none; }
+:root[data-design="fancy"] .led { width: 8px; height: 8px; }
+:root[data-design="fancy"] .band i, :root[data-design="fancy"] .dist i { border-radius: 999px; background: var(--c); }
+:root[data-design="fancy"] .block-h::before { content: "♡"; color: var(--cold); font-size: 15px; }
+:root[data-design="fancy"] .lead-title { font-weight: 900; }
+:root[data-design="fancy"] .top h1 { font-weight: 900; letter-spacing: .06em; }
+:root[data-design="fancy"] .brand-n { letter-spacing: .14em; }
+:root[data-design="fancy"] .story .angles { border-left: 3px dotted var(--rail); }
+@media (min-width: 821px) {
+  :root[data-design="fancy"] .nav-i { width: calc(100% - 20px); margin: 1px 10px; padding-left: 14px; border-radius: 999px; }
+}
+
+/* ---------- レトロ：昭和の純喫茶のメニュー ---------- */
+:root[data-design="retro"] {
+  --hall: #E6D6B5; --rack: #F2E5C8; --panel: #FBF3DF; --panel-2: #F5E8CA; --rail: #3B2A1F; --line: #D8C6A0;
+  --ink: #33241A; --ink-2: #634C3B; --ink-3: #85705D;
+  --cold: #B4432A; --cold-ink: #FFF6E3;
+  --ok: #2E7A6A; --warn: #C98A1E; --fault: #B4432A; --mark: rgba(217, 154, 43, .42);
+  --up: #2E7A6A; --down: #B4432A; --temp: #BF5E28; --rain: #2E68A1; --sun: #D39628;
+  --t-wire: #BE3A2B; --t-paper: #D4742A; --t-tv: #CFA02A; --t-pro: #3B8758; --t-mag: #2B8496; --t-gov: #33569A; --t-portal: #7A4C8A;
+  --glow: 0; --shadow: 8px 8px 0 rgba(51, 36, 26, .9);
+  color-scheme: light;
+}
+:root[data-design="retro"] .app { background: radial-gradient(circle, rgba(51, 36, 26, .08) .9px, transparent 1.4px) 0 0 / 5px 5px, var(--rack); }
+:root[data-design="retro"] .sheet { border-left: 2px solid var(--rail); }
+:root[data-design="retro"] .bar { border-bottom: 2px solid var(--rail); }
+:root[data-design="retro"] .rail { border-left: 2px solid var(--rail); }
+:root[data-design="retro"] .lead,
+:root[data-design="retro"] .mk-detail,
+:root[data-design="retro"] .wx-detail { border: 2px solid var(--rail); border-radius: 12px; background: var(--panel); box-shadow: 5px 5px 0 var(--rail); }
+/* 上に、からし・れんが・青緑の三色の帯 */
+:root[data-design="retro"] .lead::before,
+:root[data-design="retro"] .mk-detail::before,
+:root[data-design="retro"] .wx-detail::before {
+  display: block; content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 7px; border-radius: 0;
+  background: linear-gradient(to right, #C98A1E 0 33.4%, #B4432A 33.4% 66.7%, #2E7A6A 66.7%);
+}
+:root[data-design="retro"] .panel, :root[data-design="retro"] .wx-day, :root[data-design="retro"] .mk-tile,
+:root[data-design="retro"] .collect, :root[data-design="retro"] .dz-card { border: 2px solid var(--rail); border-radius: 10px; box-shadow: 3px 3px 0 var(--rail); }
+:root[data-design="retro"] .btn { border: 2px solid var(--rail); border-radius: 8px; box-shadow: 2px 2px 0 var(--rail); }
+:root[data-design="retro"] .btn:active { transform: translate(2px, 2px); box-shadow: none; }
+:root[data-design="retro"] .chip, :root[data-design="retro"] .term, :root[data-design="retro"] .search,
+:root[data-design="retro"] .quick-b, :root[data-design="retro"] .genre-btn { border-width: 1.5px; border-radius: 8px; }
+:root[data-design="retro"] .quick-b.on, :root[data-design="retro"] .mk-tile.on { box-shadow: 3px 3px 0 var(--cold); border-color: var(--cold); }
+:root[data-design="retro"] .led, :root[data-design="retro"] .sw { border-radius: 1px; box-shadow: 0 0 0 1px var(--rail); }
+:root[data-design="retro"] .band i, :root[data-design="retro"] .dist i { border-radius: 0; background: var(--c); box-shadow: 0 0 0 1px var(--rail); }
+:root[data-design="retro"] .block-h { color: var(--ink); border-bottom: 4px double var(--rail); letter-spacing: .08em; }
+:root[data-design="retro"] .top h1 { letter-spacing: .1em; }
+:root[data-design="retro"] .brand-n { letter-spacing: .3em; }
+:root[data-design="retro"] .lead-title { letter-spacing: .03em; }
+:root[data-design="retro"] .nav-i.on { background: color-mix(in srgb, var(--warn) 24%, var(--panel)); }
+:root[data-design="retro"] .story:hover { background: color-mix(in srgb, var(--warn) 12%, var(--panel)); box-shadow: inset 3px 0 0 var(--cold); }
+
+/* ---------- サイバネティック：ネオンの光と装甲パネル ---------- */
+:root[data-design="cyber"] {
+  --hall: #04020A; --rack: #08051A; --panel: #0C0820; --panel-2: #140E33; --rail: #2C2160; --line: #1B1440;
+  --ink: #EEEAFF; --ink-2: #ABA0DD; --ink-3: #7F74B5;
+  --cold: #00E5FF; --cold-ink: #03010A;
+  --ok: #3DFFB4; --warn: #FFC83D; --fault: #FF3D81; --mark: rgba(255, 43, 214, .38);
+  --up: #3DFFB4; --down: #FF3D81; --temp: #FF8C42; --rain: #3DA8FF; --sun: #FFD43D;
+  --t-wire: #FF3D81; --t-paper: #FF8C42; --t-tv: #FFE24D; --t-pro: #3DFFB4; --t-mag: #00E5FF; --t-gov: #6E7BFF; --t-portal: #D66BFF;
+  --glow: 1.6; --shadow: 0 0 0 1px rgba(0, 229, 255, .25), 0 30px 80px rgba(0, 0, 0, .75);
+  --neon2: #FF2BD6;
+  color-scheme: dark;
+}
+:root[data-design="cyber"] .app {
+  background:
+    radial-gradient(1100px 560px at 88% -12%, rgba(255, 43, 214, .15), transparent 60%),
+    radial-gradient(900px 520px at -12% 112%, rgba(0, 229, 255, .11), transparent 60%),
+    linear-gradient(rgba(0, 229, 255, .05) 1px, transparent 1px) 0 0 / 100% 36px,
+    linear-gradient(90deg, rgba(0, 229, 255, .05) 1px, transparent 1px) 0 0 / 36px 100%,
+    var(--rack);
+}
+:root[data-design="cyber"] .sheet { background: color-mix(in srgb, var(--panel) 88%, transparent); border-left: 1px solid color-mix(in srgb, var(--cold) 35%, var(--rail)); }
+:root[data-design="cyber"] .rail { background: transparent; border-left-color: color-mix(in srgb, var(--cold) 20%, var(--rail)); }
+:root[data-design="cyber"] .lead,
+:root[data-design="cyber"] .mk-detail,
+:root[data-design="cyber"] .wx-detail {
+  border: 1px solid color-mix(in srgb, var(--cold) 45%, var(--rail)); border-radius: 0;
+  background: linear-gradient(135deg, rgba(0, 229, 255, .09), transparent 42%), linear-gradient(to bottom, var(--panel-2), var(--panel));
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+}
+/* 右上に、マゼンタの光の線 */
+:root[data-design="cyber"] .lead::after,
+:root[data-design="cyber"] .mk-detail::after,
+:root[data-design="cyber"] .wx-detail::after {
+  display: block; content: ""; position: absolute; left: auto; right: 0; top: 0; bottom: auto; width: 40%; height: 2px; border-radius: 0;
+  background: linear-gradient(90deg, transparent, var(--neon2)); box-shadow: 0 0 12px var(--neon2);
+}
+:root[data-design="cyber"] .panel, :root[data-design="cyber"] .wx-day, :root[data-design="cyber"] .mk-tile,
+:root[data-design="cyber"] .collect, :root[data-design="cyber"] .dz-card {
+  border-radius: 0; border-color: color-mix(in srgb, var(--cold) 28%, var(--rail));
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+:root[data-design="cyber"] .btn, :root[data-design="cyber"] .quick-b, :root[data-design="cyber"] .genre-btn {
+  border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+:root[data-design="cyber"] .chip, :root[data-design="cyber"] .search, :root[data-design="cyber"] .seg, :root[data-design="cyber"] .seg-s,
+:root[data-design="cyber"] .seg span, :root[data-design="cyber"] .seg-s button, :root[data-design="cyber"] .term,
+:root[data-design="cyber"] .mk-tabs, :root[data-design="cyber"] .mk-tab, :root[data-design="cyber"] .field input[type="text"],
+:root[data-design="cyber"] .field input[type="url"], :root[data-design="cyber"] .field select, :root[data-design="cyber"] .field textarea { border-radius: 0; }
+:root[data-design="cyber"] .led, :root[data-design="cyber"] .sw { width: 9px; border-radius: 1px; transform: skewX(-18deg); }
+:root[data-design="cyber"] .band i, :root[data-design="cyber"] .dist i { border-radius: 0; transform: skewX(-18deg); }
+:root[data-design="cyber"] .lead-title { text-shadow: 0 0 24px rgba(0, 229, 255, .35); }
+:root[data-design="cyber"] .top h1 { letter-spacing: .06em; text-shadow: 0 0 18px rgba(255, 43, 214, .5); }
+:root[data-design="cyber"] .brand-n { text-shadow: 0 0 10px var(--cold); }
+:root[data-design="cyber"] .nav-i.on::before { background: var(--neon2); box-shadow: 0 0 12px var(--neon2); }
+:root[data-design="cyber"] .block-h { color: var(--cold); letter-spacing: .12em; }
+:root[data-design="cyber"] .block-h::before { content: "//"; color: var(--neon2); font-family: var(--tech); }
+/* 走査線 */
+:root[data-design="cyber"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .022) 0 1px, transparent 1px 3px);
+}
+
+/* ---------- ターミナル：緑に光るブラウン管 ---------- */
+:root[data-design="terminal"] {
+  --hall: #000300; --rack: #010702; --panel: #020A04; --panel-2: #051509; --rail: #10401C; --line: #0A2611;
+  --ink: #8CFFA6; --ink-2: #5CD47A; --ink-3: #46A660;
+  --cold: #FFB000; --cold-ink: #010300;
+  --ok: #8CFFA6; --warn: #FFB000; --fault: #FF5F4A; --mark: rgba(255, 176, 0, .32);
+  --up: #8CFFA6; --down: #FF5F4A; --temp: #FFB000; --rain: #4FD1FF; --sun: #FFD84A;
+  --t-wire: #FF5F4A; --t-paper: #FF9E3D; --t-tv: #FFE45E; --t-pro: #8CFFA6; --t-mag: #4FD1FF; --t-gov: #7A92FF; --t-portal: #E07BFF;
+  --glow: 1.2; --shadow: 0 0 0 1px var(--rail), 0 30px 80px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+:root[data-design="terminal"] body { text-shadow: 0 0 5px rgba(140, 255, 166, .32); font-synthesis: none; }
+:root[data-design="terminal"] .app { background: radial-gradient(ellipse at 50% 40%, rgba(140, 255, 166, .06), transparent 70%), var(--rack); }
+:root[data-design="terminal"] .lead,
+:root[data-design="terminal"] .mk-detail,
+:root[data-design="terminal"] .wx-detail { border: 3px double var(--ink-3); border-radius: 0; background: var(--panel); box-shadow: inset 0 0 30px rgba(140, 255, 166, .05); }
+:root[data-design="terminal"] .panel, :root[data-design="terminal"] .wx-day, :root[data-design="terminal"] .mk-tile,
+:root[data-design="terminal"] .collect, :root[data-design="terminal"] .dz-card,
+:root[data-design="terminal"] .btn, :root[data-design="terminal"] .chip, :root[data-design="terminal"] .search,
+:root[data-design="terminal"] .seg, :root[data-design="terminal"] .seg-s, :root[data-design="terminal"] .seg span,
+:root[data-design="terminal"] .seg-s button, :root[data-design="terminal"] .term, :root[data-design="terminal"] .quick-b,
+:root[data-design="terminal"] .genre-btn, :root[data-design="terminal"] .mk-tabs, :root[data-design="terminal"] .mk-tab,
+:root[data-design="terminal"] .gtags span, :root[data-design="terminal"] .block-h .num, :root[data-design="terminal"] .icon-btn,
+:root[data-design="terminal"] .field input[type="text"], :root[data-design="terminal"] .field input[type="url"],
+:root[data-design="terminal"] .field select, :root[data-design="terminal"] .field textarea, :root[data-design="terminal"] .font-sample { border-radius: 0; }
+:root[data-design="terminal"] .btn.primary, :root[data-design="terminal"] .term.on { text-shadow: none; }
+:root[data-design="terminal"] .led, :root[data-design="terminal"] .sw { border-radius: 0; }
+:root[data-design="terminal"] .band i, :root[data-design="terminal"] .dist i { border-radius: 0; background: var(--c); }
+:root[data-design="terminal"] .block-h::before { content: ">"; color: var(--cold); }
+:root[data-design="terminal"] .nav-i.on::before {
+  content: "▶"; top: 50%; bottom: auto; left: 5px; width: auto; height: auto; transform: translateY(-50%);
+  background: none; box-shadow: none; font-size: 9px; line-height: 1; color: var(--cold);
+}
+:root[data-design="terminal"] .top h1::after { content: "_"; margin-left: .12em; color: var(--cold); animation: blink 1.1s steps(2, start) infinite; }
+:root[data-design="terminal"] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, .45));
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design="terminal"] .top h1::after { animation: none; }
+}
+
+/* ---------- ペーパー：飾りを抑えて、読みやすく ---------- */
+:root[data-design="paper"] {
+  --hall: #ECEAE4; --rack: #F4F3EF; --panel: #FFFFFF; --panel-2: #F7F6F2; --rail: #D6D3CA; --line: #E7E5DF;
+  --ink: #1C1B19; --ink-2: #474640; --ink-3: #6B6963;
+  --cold: #1D5FB5; --cold-ink: #FFFFFF;
+  --ok: #1E7B4D; --warn: #A66800; --fault: #C1283D; --mark: rgba(255, 213, 79, .6);
+  --up: #1E7B4D; --down: #C1283D; --temp: #B65300; --rain: #1D5FB5; --sun: #C88800;
+  --t-wire: #D0344A; --t-paper: #D6651D; --t-tv: #C49C00; --t-pro: #1E9859; --t-mag: #128BAD; --t-gov: #3461D6; --t-portal: #8954CE;
+  --glow: 0; --shadow: 0 20px 60px rgba(0, 0, 0, .14);
+  color-scheme: light;
+}
+:root[data-design="paper"] body { font-size: 16px; line-height: 1.85; }
+:root[data-design="paper"] .app { background: var(--rack); }
+:root[data-design="paper"] .lead,
+:root[data-design="paper"] .mk-detail,
+:root[data-design="paper"] .wx-detail { background: var(--panel); border: 1px solid var(--rail); border-radius: 10px; }
+:root[data-design="paper"] .panel, :root[data-design="paper"] .wx-day, :root[data-design="paper"] .mk-tile,
+:root[data-design="paper"] .collect, :root[data-design="paper"] .dz-card { border-radius: 10px; }
+:root[data-design="paper"] .band i, :root[data-design="paper"] .dist i { background: var(--c); }
+:root[data-design="paper"] .lead-title { font-weight: 700; }
+:root[data-design="paper"] .story-title { font-size: 18.5px; }
+:root[data-design="paper"] .block-h { color: var(--ink); }
