@@ -239,7 +239,9 @@ window.PRISM = window.PRISM || {};
 
   /* ---------- 設定の初期値 ---------- */
   P.DEFAULT_SETTINGS = {
-    theme: 'dark',              // dark | light | auto
+    design: 'server',           // デザインのプリセット（theme.js の P.DESIGNS）
+    theme: 'dark',              // サーバールームの明るさ：dark | light | auto
+    font: 'auto',               // 本文のフォント（theme.js の P.FONTS）。auto はデザインに合わせる
     refreshMin: 15,             // 自動更新の間隔（分）。0でオフ
     showSummary: true,
     region: '岡山',             // 地域ジャンルの検索語
