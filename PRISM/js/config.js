@@ -76,6 +76,8 @@ window.PRISM = window.PRISM || {};
     { id: 'gold',   group: 'other', name: '金', note: '先物・1オンスあたり', symbol: 'GC=F', digits: 1, unit: 'ドル', cont: true },
     { id: 'wti',    group: 'other', name: 'WTI原油', note: '先物・1バレルあたり', symbol: 'CL=F', digits: 2, unit: 'ドル', cont: true },
     { id: 'btc',    group: 'other', name: 'ビットコイン', symbol: 'BTC-JPY', digits: 0, unit: '円', cont: true },
+    // 分散型取引所（DEX）で取引されるトークン：GeckoTerminal のドル建て価格を円に換算。sig は表示する有効数字の桁数
+    { id: 'c114514', group: 'other', name: '114514コイン', note: 'Solanaのミームコイン', dex: { chain: 'solana', token: 'AGdGTQa8iRnSx4fQJehWo4Xwbh1bzTazs55R6Jwupump' }, sig: 4, digits: 4, unit: '円', cont: true },
     { id: 'us10y',  group: 'other', name: '米10年国債利回り', symbol: '^TNX', digits: 3, unit: '%' },
   ];
   // 相場に関係するニュースを見分ける言葉

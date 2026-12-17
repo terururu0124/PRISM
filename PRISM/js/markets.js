@@ -80,6 +80,11 @@ window.PRISM = window.PRISM || {};
   /* ---------- 書式 ---------- */
   const fmt = (v, digits) =>
     v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('ja-JP', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // 表示する小数の桁数：sig（有効数字）がある銘柄は、値の大きさに合わせて桁数を変える（1円未満のトークンなど）
+  const dg = (m, v) => {
+    if (!m.sig || v == null || !isFinite(v) || v === 0) return m.digits;
+    return Math.max(0, Math.min(10, m.sig - 1 - Math.floor(Math.log10(Math.abs(v)))));
+  };
   const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±');
   const pad = (n) => String(n).padStart(2, '0');
   function timeLabel(ms, period) {
@@ -100,14 +105,14 @@ window.PRISM = window.PRISM || {};
     const it = item(m.id);
     if (!it || !it.q || it.q.p == null || it.q.pv == null) return null;
     const c = it.q.p - it.q.pv;
-    return { c, pct: (c / it.q.pv) * 100, dir: c > 0 ? 'up' : c < 0 ? 'down' : 'flat' };
+    return { c, p: it.q.p, pct: (c / it.q.pv) * 100, dir: c > 0 ? 'up' : c < 0 ? 'down' : 'flat' };
   }
   const arrow = (dir) => (dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■');
 
   function changeHtml(m, big) {
     const ch = change(m);
     if (!ch) return '<span class="mk-chg flat">—</span>';
-    const d = m.unit === '%' ? m.digits : m.digits;
+    const d = dg(m, ch.p);
     return `<span class="mk-chg ${ch.dir} ${big ? 'big' : ''}"><i aria-hidden="true">${arrow(ch.dir)}</i>${sign(ch.c)}${fmt(Math.abs(ch.c), d)}<span class="mk-pct">（${sign(ch.pct)}${fmt(Math.abs(ch.pct), 2)}%）</span><span class="sr">${ch.dir === 'up' ? '上昇' : ch.dir === 'down' ? '下落' : '変わらず'}</span></span>`;
   }
 
@@ -142,7 +147,7 @@ window.PRISM = window.PRISM || {};
     return `<button class="mk-tile ${sel ? 'on' : ''}" data-mk="${m.id}" aria-pressed="${sel}">
       <span class="mk-name"><i class="led ${it ? (stale ? 'warn' : 'ok') : ''}" aria-hidden="true"></i>${U.esc(m.name)}</span>
       ${m.note ? `<span class="mk-note">${U.esc(m.note)}</span>` : ''}
-      <span class="mk-price">${fmt(it && it.q && it.q.p, m.digits)}<small>${U.esc(m.unit)}</small></span>
+      <span class="mk-price">${fmt(it && it.q && it.q.p, dg(m, it && it.q && it.q.p))}<small>${U.esc(m.unit)}</small></span>
       ${changeHtml(m)}
       ${spark(m)}
       <span class="mk-time">${stale ? '前回のデータ' : stamp(m)}</span>
@@ -172,7 +177,7 @@ window.PRISM = window.PRISM || {};
     const N = pts.length - 1;
     const x = (i) => padL + (i / N) * (W - padL - padR);
     const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (Hh - padT - padB);
-    const tickDigits = step < 1 ? Math.min(4, Math.ceil(-Math.log10(step))) : 0;
+    const tickDigits = step < 1 ? Math.min(10, Math.ceil(-Math.log10(step))) : 0;
 
     let grid = '';
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
@@ -192,7 +197,7 @@ window.PRISM = window.PRISM || {};
     const last = pts[pts.length - 1];
     const dir = ref != null ? (last[1] >= ref ? 'up' : 'down') : (last[1] >= pts[0][1] ? 'up' : 'down');
     const refLine = ref != null && period === '1d'
-      ? `<line class="ref" x1="${padL}" x2="${W - padR}" y1="${y(ref).toFixed(1)}" y2="${y(ref).toFixed(1)}"/><text class="refl" x="${padL + 4}" y="${(y(ref) - 6).toFixed(1)}">前日終値 ${fmt(ref, m.digits)}</text>`
+      ? `<line class="ref" x1="${padL}" x2="${W - padR}" y1="${y(ref).toFixed(1)}" y2="${y(ref).toFixed(1)}"/><text class="refl" x="${padL + 4}" y="${(y(ref) - 6).toFixed(1)}">${m.cont && m.dex ? '24時間前' : '前日終値'} ${fmt(ref, dg(m, ref))}</text>`
       : '';
     const svg = `<svg class="mk-chart ${dir}" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="${U.esc(m.name)}の${(PERIODS.find((p) => p[0] === period) || [])[1]}のチャート">
       <defs><linearGradient id="mkfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="f0"/><stop offset="1" class="f1"/></linearGradient></defs>
@@ -215,9 +220,9 @@ window.PRISM = window.PRISM || {};
     const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
     return `<dl class="mk-stats">
       <div><dt>期間の騰落率</dt><dd><span class="mk-chg ${dir}"><i aria-hidden="true">${arrow(dir)}</i>${sign(pct)}${fmt(Math.abs(pct), 2)}%</span></dd></div>
-      <div><dt>高値</dt><dd>${fmt(hi[1], m.digits)}<small>${fullTime(hi[0], m, period)}</small></dd></div>
-      <div><dt>安値</dt><dd>${fmt(lo[1], m.digits)}<small>${fullTime(lo[0], m, period)}</small></dd></div>
-      <div><dt>期間のはじめ</dt><dd>${fmt(first, m.digits)}<small>${fullTime(pts[0][0], m, period)}</small></dd></div>
+      <div><dt>高値</dt><dd>${fmt(hi[1], dg(m, hi[1]))}<small>${fullTime(hi[0], m, period)}</small></dd></div>
+      <div><dt>安値</dt><dd>${fmt(lo[1], dg(m, lo[1]))}<small>${fullTime(lo[0], m, period)}</small></dd></div>
+      <div><dt>期間のはじめ</dt><dd>${fmt(first, dg(m, first))}<small>${fullTime(pts[0][0], m, period)}</small></dd></div>
     </dl>`;
   }
 
@@ -243,7 +248,7 @@ window.PRISM = window.PRISM || {};
         <div class="mk-head">
           <div>
             <h2 class="mk-title">${U.esc(m.name)}${m.note ? `<span>${U.esc(m.note)}</span>` : ''}</h2>
-            <p class="mk-big">${fmt(it && it.q && it.q.p, m.digits)}<small>${U.esc(m.unit)}</small></p>
+            <p class="mk-big">${fmt(it && it.q && it.q.p, dg(m, it && it.q && it.q.p))}<small>${U.esc(m.unit)}</small></p>
             <p class="mk-sub">${changeHtml(m, true)}<span class="mk-time">${it && it.ok === false ? `取得できなかったため前回のデータ（${U.esc(it.err || '')}）` : stamp(m)}</span></p>
           </div>
           <div class="mk-tabs" role="group" aria-label="期間">${tabs}</div>
@@ -253,7 +258,7 @@ window.PRISM = window.PRISM || {};
       </section>
       ${P.MARKET_GROUPS.map((g) => `<section class="block mk-group"><h2 class="block-h">${g.name}</h2>
         <div class="mk-grid">${P.MARKETS.filter((x) => x.group === g.id).map(tile).join('')}</div></section>`).join('')}
-      <p class="mk-note-src">相場は ${gen.getHours()}:${pad(gen.getMinutes())} の自動収集（30分ごと）。為替・指数・商品などはYahoo!ファイナンス、投資信託は投信総合検索ライブラリーの基準価額（1日1回）です。取引所の配信遅れを含みます。投資の判断にはご自身で最新の情報をご確認ください。</p>
+      <p class="mk-note-src">相場は ${gen.getHours()}:${pad(gen.getMinutes())} の自動収集（30分ごと）。為替・指数・商品などはYahoo!ファイナンス、投資信託は投信総合検索ライブラリーの基準価額（1日1回）、114514コインはGeckoTerminal（分散型取引所の取引データ）のドル建て価格を円に換算したものです。取引所の配信遅れを含みます。投資の判断にはご自身で最新の情報をご確認ください。</p>
       ${newsHtml ? `<section class="block"><h2 class="block-h">相場に関するニュース<span class="num">${newsCount}</span></h2><div class="stories">${newsHtml}</div></section>` : ''}`;
     drawDetail(el, m, period);
   };
@@ -280,7 +285,7 @@ window.PRISM = window.PRISM || {};
       dot.setAttribute('cx', xx); dot.setAttribute('cy', yy);
       tip.hidden = false;
       tip.textContent = '';
-      const b = document.createElement('b'); b.textContent = fmt(p[1], m.digits) + (m.unit ? ' ' + m.unit : '');
+      const b = document.createElement('b'); b.textContent = fmt(p[1], dg(m, p[1])) + (m.unit ? ' ' + m.unit : '');
       const s = document.createElement('span'); s.textContent = fullTime(p[0], m, period);
       tip.append(b, s);
       const scale = box.clientWidth / res.W;

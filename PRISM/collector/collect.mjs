@@ -114,6 +114,8 @@ const okCount = Object.values(data.status).filter((s) => s.ok).length;
    ・為替・株価指数・商品など … Yahoo!ファイナンスのチャートデータ
      （直近5日の30分足は毎回、1年の日足と5年の週足は1日1回）
    ・投資信託 … 投信総合検索ライブラリーの基準価額（6時間に1回）
+   ・分散型取引所のトークン（114514コイン）… GeckoTerminal の取引データ。ドル建てを、同じ回に取得した
+     米ドル/円で円に換算（直近の1時間足は毎回、日足は1日1回）
    取得に失敗した銘柄は、前回のデータをそのまま使います。
    ========================================================= */
 const H = 3600e3;
@@ -159,6 +161,53 @@ async function yahooChart(symbol, range, interval) {
   throw lastError;
 }
 
+// 保存した時系列を [時刻(秒), 値] の配列に戻す
+function unpackSeries(sr) {
+  if (!sr || !sr.c) return [];
+  const out = [];
+  let t = sr.s;
+  for (let i = 0; i < sr.c.length; i++) {
+    if (i > 0) t += sr.d[i - 1] * 60;
+    out.push([t, sr.c[i]]);
+  }
+  return out;
+}
+
+// 有効数字 sig 桁を保つのに必要な小数の桁数（系列の中でいちばん小さい値に合わせる）
+function sigDigits(points, sig) {
+  const min = Math.min(...points.map((p) => Math.abs(p[1])).filter((v) => v > 0));
+  if (!isFinite(min)) return 2;
+  return Math.max(0, Math.min(12, sig - 1 - Math.floor(Math.log10(min))));
+}
+
+// 1時間足・日足の抜け（取引がなかった時間）を、直前の値で埋める（チャートの横軸を時間どおりにするため）
+function fillGaps(points, stepSec, untilSec) {
+  if (!points.length) return points;
+  const out = [];
+  let j = 0, last = points[0][1];
+  for (let t = points[0][0]; t <= untilSec; t += stepSec) {
+    while (j < points.length && points[j][0] <= t) last = points[j++][1];
+    out.push([t, last]);
+  }
+  return out;
+}
+
+async function gecko(q) {
+  const res = await fetch(`https://api.geckoterminal.com/api/v2/${q}`, {
+    headers: { 'User-Agent': UA, Accept: 'application/json;version=20230302' },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// GeckoTerminal のローソク足（古い順の [時刻(秒), 終値(ドル)]）
+async function geckoOhlcv(chain, pool, token, frame, limit) {
+  const j = await gecko(`networks/${chain}/pools/${pool}/ohlcv/${frame}?aggregate=1&limit=${limit}&currency=usd&token=${token}`);
+  const list = (j.data && j.data.attributes && j.data.attributes.ohlcv_list) || [];
+  return list.map((r) => [r[0], +r[4]]).filter((p) => isFinite(p[1]) && p[1] > 0).sort((a, b) => a[0] - b[0]);
+}
+
 async function fundHistory(isin, code) {
   const url = `https://toushin-lib.fwg.ne.jp/FdsWeb/FDST030000/csv-file-download?isinCd=${isin}&associFundCd=${code}`;
   const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
@@ -180,7 +229,50 @@ for (const m of P.MARKETS) {
   const item = { at: Object.assign({}, prev && prev.at), q: prev && prev.q, i: prev && prev.i, d: prev && prev.d, w: prev && prev.w };
   const now = Date.now();
   try {
-    if (m.isin) {
+    if (m.dex) {
+      // 円に換算するための米ドル/円（この回に取得したもの。失敗していれば前回のもの）
+      const usd = markets.items.usdjpy;
+      const fxPts = usd ? [...unpackSeries(usd.d), ...unpackSeries(usd.i)].sort((a, b) => a[0] - b[0]) : [];
+      if (usd && usd.q && usd.q.p) fxPts.push([usd.q.t || Math.floor(now / 1000), usd.q.p]);
+      if (!fxPts.length) throw new Error('米ドル/円がないため円に換算できません');
+      const rateAt = (t) => {
+        let lo = 0, hi = fxPts.length - 1, r = fxPts[0][1];
+        while (lo <= hi) { const mid = (lo + hi) >> 1; if (fxPts[mid][0] <= t) { r = fxPts[mid][1]; lo = mid + 1; } else hi = mid - 1; }
+        return r;
+      };
+      const toJpy = (pts) => pts.map(([t, v]) => [t, v * rateAt(t)]);
+      const nowSec = Math.floor(now / 1000);
+
+      // いちばん流動性の大きい取引場所（プール）の値動きを使う
+      const tok = await gecko(`networks/${m.dex.chain}/tokens/${m.dex.token}?include=top_pools`);
+      const priceUsd = +(tok.data && tok.data.attributes && tok.data.attributes.price_usd);
+      const pools = (tok.included || []).filter((x) => x.type === 'pool')
+        .sort((a, b) => (+b.attributes.reserve_in_usd || 0) - (+a.attributes.reserve_in_usd || 0));
+      if (!pools.length || !(priceUsd > 0)) throw new Error('取引データが見つかりません');
+      const pool = pools[0].attributes.address;
+      await sleep(2500);
+
+      const hourly = fillGaps(await geckoOhlcv(m.dex.chain, pool, m.dex.token, 'hour', 130), 3600, nowSec);
+      const intra = toJpy(hourly.filter((p) => p[0] >= nowSec - 5 * 86400));
+      if (intra.length < 2) throw new Error('直近の取引データがありません');
+      item.i = packSeries(intra, sigDigits(intra, m.sig));
+      item.at.i = now;
+      if (!prev || !prev.d || now - (item.at.d || 0) > 20 * H) {
+        await sleep(2500);
+        const daily = toJpy(fillGaps(await geckoOhlcv(m.dex.chain, pool, m.dex.token, 'day', 1000), 86400, nowSec));
+        if (daily.length >= 2) {
+          item.d = packSeries(daily.filter((p) => p[0] >= nowSec - 370 * 86400), sigDigits(daily, m.sig));
+          // 週足は日足を7日ごとに間引いたもの
+          const weekly = daily.filter((p, idx) => (daily.length - 1 - idx) % 7 === 0);
+          item.w = packSeries(weekly, sigDigits(weekly, m.sig));
+          item.at.d = item.at.w = now;
+        }
+      }
+      // 24時間取引されているので、前日比は24時間前との比較
+      const dayAgo = intra.filter((p) => p[0] <= nowSec - 86400).pop() || intra[0];
+      item.q = { p: priceUsd * rateAt(nowSec), pv: dayAgo[1], t: nowSec };
+      await sleep(1000);
+    } else if (m.isin) {
       if (!prev || !prev.d || now - (item.at.d || 0) > 6 * H) {
         const pts = await fundHistory(m.isin, m.code);
         const yearAgo = pts[pts.length - 1][0] - 370 * 86400;
