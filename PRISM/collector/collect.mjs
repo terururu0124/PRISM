@@ -259,7 +259,9 @@ for (const m of P.MARKETS) {
       item.at.i = now;
       if (!prev || !prev.d || now - (item.at.d || 0) > 20 * H) {
         await sleep(2500);
-        const daily = toJpy(fillGaps(await geckoOhlcv(m.dex.chain, pool, m.dex.token, 'day', 1000), 86400, nowSec));
+        let daily = toJpy(fillGaps(await geckoOhlcv(m.dex.chain, pool, m.dex.token, 'day', 1000), 86400, nowSec));
+        // 無料で取れる日足は約6か月分なので、前回までに保存した古い日足をつなげて、1年分まで少しずつ増やす
+        if (daily.length && prev && prev.d) daily = unpackSeries(prev.d).filter((pt) => pt[0] < daily[0][0]).concat(daily);
         if (daily.length >= 2) {
           item.d = packSeries(daily.filter((p) => p[0] >= nowSec - 370 * 86400), sigDigits(daily, m.sig));
           // 週足は日足を7日ごとに間引いたもの
