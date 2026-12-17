@@ -10,16 +10,44 @@ window.PRISM = window.PRISM || {};
   const NOISE = /[\s、。，．,.!！?？:：;；"“”'’‘（）()「」『』<>＜＞〔〕…‥・／/\\|｜~〜\-－–—=＝+＋*＊#＃&＆%％@＠]/g;
   const DROP_WORDS = /(速報|動画|写真|詳報|解説|独自|続報|更新|まとめ|ライブ|LIVE|ニュース)/g;
 
-  const normTitle = (t) =>
-    (t || '')
-      .normalize('NFKC')
-      .replace(BRACKET_TAGS, '')
-      .replace(DROP_WORDS, '')
-      .replace(NOISE, '')
-      .toLowerCase();
+  /* 日付・曜日・時刻（比べるときだけ取り除く）
+     「12月17日」「令和8年」「（木）」「14時37分」のような掲載日・時刻は、内容が違う記事どうしでも一致してしまうため、
+     似ている度合いには数えません。「22日に首脳会談」のような出来事の日付は手がかりになるので残します。 */
+  const DATE_PARTS = [
+    '(?:令和|平成|昭和)\\s*(?:\\d{1,2}|元)年度?',
+    '\\d{4}年度?',
+    '\\d{1,2}月\\d{1,2}日',
+    '\\d{1,4}/\\d{1,2}(?:/\\d{1,2})?',
+    '[(（][月火水木金土日](?:曜日?)?(?:・?祝)?[)）]',
+    '[月火水木金土日]曜日?',
+    '\\d{1,2}時\\d{1,2}分',
+    '\\d{1,2}:\\d{2}',
+    '午前|午後|掲載',
+  ];
+  const DATE_RE = new RegExp(DATE_PARTS.join('|'), 'g');
+  // 定型の見出しを見分けるときは、日付らしいものをすべて除く
+  const DATE_ALL_RE = new RegExp(DATE_PARTS.concat(['\\d{1,2}日', '\\d{1,2}月(?:上旬|中旬|下旬)?', '\\d{1,2}時']).join('|'), 'g');
+  // 定期的に出る「まとめ」「日報」などの決まり文句（中身の少ない見出しを見分けるのに使う）
+  const ROUNDUP_RE = /日報|週報|月報|年報|旬報|日誌|市況|一覧|まとめ読み|まとめ|ダイジェスト|ヘッドライン|きょうの|今日の|本日の|今週の|今月の|先週の|昨日の|主な|定例|号外|朝刊|夕刊|天気|ニュース|速報|の動き|news|digest|daily|weekly|report/gi;
+  // 見出しの末尾につく、記事の分類用のハッシュタグなど
+  const TAG_NOISE = /#[^\s#、。]+|\s-\s*エキスパート\s*$/g;
+
+  const prep = (t) => (t || '').normalize('NFKC');
+  const clean = (s) => s.replace(BRACKET_TAGS, '').replace(DROP_WORDS, '').replace(NOISE, '').toLowerCase();
+  const stripDates = (s) => s.replace(DATE_RE, ' ');
+  const stripAllDates = (s) => s.replace(DATE_ALL_RE, ' ');
+  const hira = /[ぁ-ゖ]/g;
+
+  // 重複除去用（日付は残す：別の日の同じ題名の記事を、ひとつにしないため）
+  const normTitle = (t) => clean(prep(t));
   P.normTitle = normTitle;
-  // 比較用：ひらがな（助詞・送り仮名）を除き、内容語だけを残す
-  const contentKey = (t) => normTitle(t).replace(/[ぁ-ゖ]/g, '');
+  // 比較用：日付と、ひらがな（助詞・送り仮名）を除き、内容語だけを残す
+  const contentKey = (t) => clean(stripDates(prep(t).replace(TAG_NOISE, ' '))).replace(hira, '');
+  // 日付と決まり文句を除いた、見出しの「中身」
+  const skeleton = (t) => clean(stripAllDates(prep(t).replace(TAG_NOISE, ' ')).replace(ROUNDUP_RE, ' ')).replace(hira, '');
+  // 日付だけを除いた見出し（同じ媒体の「日付違いの定期記事」を見分ける）
+  const datelessKey = (t) => clean(stripAllDates(prep(t)));
+  P.titleKeys = { contentKey, skeleton, datelessKey };
 
   const bigrams = (s) => {
     const m = new Map();
@@ -39,8 +67,22 @@ window.PRISM = window.PRISM || {};
   P.clusterItems = (items) => {
     const docs = items.map((it) => {
       const n = contentKey(it.t);
-      return { it, n, g: bigrams(n) };
+      const sk = skeleton(it.t);
+      // 中身の少ない定型の見出し（「12月17日 日報」「きょうのニュース」など）は、ほかの記事と束ねない
+      const thin = sk.length <= 4 && sk !== normTitle(it.t).replace(hira, '');
+      return { it, n, g: bigrams(n), nt: normTitle(it.t), thin, solo: thin };
     });
+
+    // 同じ媒体が日付だけ変えて出す定期記事（「◯月◯日の動き」「市況日報」など）も束ねない
+    const series = new Map();
+    for (const d of docs) {
+      const k = d.it.s + '|' + datelessKey(d.it.t);
+      if (!series.has(k)) series.set(k, []);
+      series.get(k).push(d);
+    }
+    for (const list of series.values()) {
+      if (list.length >= 2 && new Set(list.map((d) => d.it.t)).size >= 2) for (const d of list) d.solo = true;
+    }
 
     // 文書頻度 → IDF
     const df = new Map();
@@ -81,7 +123,23 @@ window.PRISM = window.PRISM || {};
     const index = new Map(); // bigram → Set(cluster番号)
     const commonLimit = Math.max(30, docs.length * 0.08);
 
+    // 定期記事は、日時まで含めて見出しがまったく同じもの（例：同じ時刻の地震の速報を別の新聞社が配信）だけを束ねる
+    const exact = new Map(); // 見出し → クラスタ番号
+
     for (const d of docs) {
+      const ex = d.thin ? undefined : exact.get(d.nt);
+      if (ex !== undefined && !clusters[ex].docs.some((o) => o.it.s === d.it.s)) {
+        const c = clusters[ex];
+        c.docs.push(d);
+        c.newest = Math.max(c.newest, d.it.p);
+        c.oldest = Math.min(c.oldest, d.it.p);
+        continue;
+      }
+      if (d.solo) {
+        if (!d.thin) exact.set(d.nt, clusters.length);
+        clusters.push({ docs: [d], newest: d.it.p, oldest: d.it.p, solo: true });
+        continue; // 似ている記事の候補には登録しない
+      }
       // 候補：珍しいバイグラムを共有しているクラスタ
       const hits = new Map();
       const keys = new Set(d.g.keys());
